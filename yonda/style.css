@@ -304,6 +304,163 @@ main { position: relative; padding: 28px var(--gx) 96px; }
 .tab[aria-pressed="true"] { border-style: solid; background: var(--ink); color: var(--paper); }
 .tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+/* ---------- 寄り道（言葉のジャンルから記事を1本刷る） ---------- */
+
+.yr-go {
+  flex: none;
+  height: 32px;
+  margin-left: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--zen);
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 32px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.yr-go:hover:not(:disabled) { background: #000000; }
+.yr-go:focus-visible, .yr-more:focus-visible, .yr-close:focus-visible, .yr-chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.yr-go.is-dim, .yr-go:disabled { opacity: 0.35; }
+.yr-go:disabled { cursor: default; }
+
+/* 欄の箱。外の箱の高さを動かし、中の箱に地と上の間を持たせる */
+.yr { overflow: hidden; display: flow-root; margin: 0 calc(-1 * var(--pp)); }
+.yr-in { margin-top: 8px; padding: 10px var(--pp) 12px; background: var(--hover); }
+.yr-top { display: flex; justify-content: space-between; align-items: center; height: 24px; }
+.yr-name { font-family: var(--code); font-weight: 700; font-size: 13px; line-height: 24px; color: var(--red); }
+.yr-close {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--code);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 24px;
+  color: var(--ink2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.yr-close:hover { color: var(--ink); }
+
+.yr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.yr-chip {
+  max-width: 180px;
+  height: 28px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1.5px dotted var(--ink);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--code);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 25px;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.yr-chip:hover { border-style: solid; }
+.yr-chip[aria-pressed="true"] { border-style: solid; background: var(--ink); color: var(--paper); }
+
+.yr-stage { position: relative; overflow: hidden; margin-top: 6px; }
+.yr-cover {
+  position: absolute;
+  left: 0; right: 0; top: 0; bottom: 0;
+  z-index: 2;
+  padding-top: 6px;
+  background: var(--hover);
+  font-family: var(--code);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 28px;
+  color: var(--ink2);
+  pointer-events: none;
+}
+.yr-title {
+  overflow: hidden;
+  font-family: var(--code);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 40px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.yr-title a { color: var(--ink); text-decoration: none; }
+.yr-title a:hover { color: var(--red); }
+.yr-ext {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  font-family: var(--zen);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--ink);
+}
+.yr-foot { display: flex; align-items: center; min-height: 32px; margin-top: 8px; }
+.yr-foot .pn-link { line-height: 32px; white-space: nowrap; }
+.yr-count {
+  flex: 1;
+  min-width: 0;
+  margin: 0 12px 0 16px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--code);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink2);
+}
+.yr-more {
+  flex: none;
+  width: 88px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--zen);
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 32px;
+  cursor: pointer;
+}
+.yr-more:hover:not(:disabled) { background: #000000; }
+.yr-more:disabled { opacity: 0.35; cursor: default; }
+.yr-msg { padding: 6px 0; font-family: var(--code); font-weight: 500; font-size: 15px; line-height: 28px; color: var(--ink); }
+.yr-msg.is-wait { color: var(--ink2); }
+
+/* さっきの（新しい順） */
+.yr-hist { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; margin-top: 8px; }
+.yr-hl { grid-row: 1 / span 3; font-family: var(--code); font-weight: 500; font-size: 12px; line-height: 22px; color: var(--ink2); white-space: nowrap; }
+.yr-hist a {
+  grid-column: 2;
+  overflow: hidden;
+  font-family: var(--code);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.yr-hist a:hover { color: var(--red); }
+
 /* 列（見出しと行で同じ幅） */
 .colhead, .row {
   display: grid;
@@ -529,7 +686,7 @@ main { position: relative; padding: 28px var(--gx) 96px; }
 .sheet[data-hl="3"] .row.g3 { background: var(--hover); }
 
 /* 刷れない日の紙: さがす・並べ方・列の見出しは出さない */
-.sheet.is-msg .p-search, .sheet.is-msg .tabs, .sheet.is-msg .colhead, .sheet.is-msg .colnote { display: none; }
+.sheet.is-msg .p-search, .sheet.is-msg .yr, .sheet.is-msg .tabs, .sheet.is-msg .colhead, .sheet.is-msg .colnote { display: none; }
 .meter.is-none .m-label, .meter.is-none .m-total, .meter.is-none .m-note { visibility: hidden; }
 
 .p-sub { overflow: hidden; text-overflow: ellipsis; }
@@ -544,6 +701,12 @@ main { position: relative; padding: 28px var(--gx) 96px; }
   .colhead, .row { grid-template-columns: 28px minmax(0, 1fr) 64px 60px; column-gap: 6px; }
   .row > svg, .colhead > span:nth-child(3) { display: none; }
   .panel { padding-left: var(--pp); }
+  /* 寄り道のボタンは次の行の右端、本数の文は下の行 */
+  .p-search { flex-wrap: wrap; height: auto; }
+  .p-search .field { flex-basis: calc(100% - 5em); }
+  .yr-go { margin: 6px 0 0 auto; }
+  .yr-foot { flex-wrap: wrap; }
+  .yr-count { order: 3; flex-basis: 100%; margin: 4px 0 0; }
 }
 
 @media (min-width: 900px) {

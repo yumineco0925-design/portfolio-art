@@ -1,7 +1,8 @@
 // きのう、日本が読んだもの。
 // 日本語版 Wikipedia のその日の上位200を、1本のレシートに刷る。下へ送ると前の日のレシートが続く。
 // ?d=2025-03-19 でその日を刷る。8日のカテゴリがそろうと、その日にまとめて増えた記事のカテゴリを札で出す。
-import { loadDays, candidatesOf, checkTitles, verdictOf, hasVerdict, DAY, MIN, utc0, ymd, net, storageSize } from './data.js';
+// 寄り道: 打った言葉からジャンル（Wikipedia のカテゴリ）を選び、そのジャンルの記事を無作為に1本刷る。
+import { loadDays, candidatesOf, checkTitles, verdictOf, hasVerdict, DAY, MIN, utc0, ymd, net, storageSize, STOP, ynet, genreCands, drawGenre, articlesOf } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -231,7 +232,7 @@ function pickGroup(n) {
   if (!S.ready || !S.groups.length) return;
   clearTimeout(typing);
   S.group = S.group === n ? 0 : n;
-  if (S.group && (S.query || q.value)) { S.query = ''; q.value = ''; }
+  if (S.group && (S.query || q.value)) { S.query = ''; q.value = ''; yrControls(); }
   delete sheet.dataset.hl;
   setCards();
   reprint();
@@ -880,6 +881,7 @@ nvCopy.addEventListener('click', async () => {
 let typing = 0;
 function applyQuery(v) {
   clearTimeout(typing);
+  yrControls();
   const nv = v.trim();
   if (norm(nv) === norm(S.query) && !S.group) return;
   S.query = nv;
@@ -928,6 +930,330 @@ addEventListener('scroll', () => {
   raf = requestAnimationFrame(() => { raf = 0; maybeAppend(); updateNow(); });
 }, { passive: true });
 addEventListener('resize', () => { invalidate(); fitTotal(); layoutLeft(); fitCards(); updateNow(); });
+
+/* ---------- 寄り道（言葉のジャンルから記事を1本刷る） ---------- */
+
+const yrGo = $('#yr-go');
+const yr = $('#yr');
+const yrChips = $('#yr-chips');
+const yrStage = $('#yr-stage');
+const yrBody = $('#yr-body');
+const yrCover = $('#yr-cover');
+const yrHist = $('#yr-hist');
+const YR = {
+  go: 'ランダムに1本刷る',
+  wait: '刷っています',
+  before: '8日ぶんの確かめが終わると刷れます',
+  stop: 'この言葉のジャンルは刷りません。成人向けと事件の記事は外しています。',
+  busy: 'Wikipedia が混んでいます。45秒おいてから刷れます。',
+  fail: 'Wikipedia から取れませんでした。少し置いてからもう一度どうぞ。',
+  none: (w) => `「${w}」に合うジャンルが Wikipedia に見つかりません。ほかの言葉でどうぞ。`,
+  empty: 'このジャンルからは刷れる記事がありませんでした。',
+  deep: (g, n) => `ジャンル「${g}」の記事 ${fmt(n)}本から`,
+  direct: (g, n) => `カテゴリ「${g}」の直下の記事 ${fmt(n)}本から`,
+};
+const COOL = 45000; // 429 のとき止める長さ
+const BIG = 10000;  // 下位まで引いてこれを超えたら直下で引き直す
+const HIST = 3;     // 「さっきの」に出す本数
+// 開いている間だけ覚える（入れ物に入れない）
+const Y = { open: false, busy: false, shut: false, until: 0, word: '', list: [], active: '', art: null, cands: new Map(), genres: new Map(), hist: [], err: '' };
+let yrDone = 0;
+window.__yonda.yr = { Y, ynet, fit: () => yrFit() };
+
+// 名前で外すカテゴリ: 札の DROP、年ごと、管理用、言葉の分類、止める語
+const YDROP = [
+  ...DROP, /^\d+年/, /\d+年(の|度)/,
+  /ユーザー|利用者|ウィキ|Wikipedia|テンプレート|ページ|リダイレクト|画像|出典|プロジェクト|ポータル|一覧|カテゴリ/,
+  /熟字訓|季語|象徴$|別(の|$)/,
+];
+const yrOK = (c) => !YDROP.some((re) => re.test(c)) && !STOP.test(c);
+
+// 前後の空白を取り NFKC、二重引用符と題の区切りの | を除き、30字まで
+const yrWord = (v) => [...v.normalize('NFKC').replace(/["“”|]/g, '').trim()].slice(0, 30).join('').trim();
+
+// 候補は上から4つまで: 同じ名前（末尾の括弧つきを含む）→ 記事のカテゴリで言葉を含む物 → 検索で言葉で始まる物 → 記事の残りのカテゴリ
+function genreList(word, r) {
+  const w = norm(word);
+  const cats = r.page ? r.page.cats.filter(yrOK) : [];
+  const found = (r.found || []).filter(yrOK);
+  const byLen = (xs) => [...xs].sort((a, b) => cpLen(a) - cpLen(b));
+  const out = [];
+  const add = (c) => { if (out.length < 4 && !out.includes(c)) out.push(c); };
+  for (const c of [...cats, ...found]) if (norm(c) === w) add(c);
+  for (const c of [...byLen(cats), ...byLen(found)]) if (norm(catName(c)) === w) add(c);
+  for (const c of byLen(cats.filter((c) => norm(c).includes(w)))) add(c);
+  for (const c of byLen(found.filter((c) => norm(c).startsWith(w)))) add(c);
+  for (const c of byLen(cats)) add(c);
+  return out;
+}
+
+const yrURL = (t) => wikiURL(t.replace(/ /g, '_'));
+
+function yrControls() {
+  const cool = Date.now() < Y.until;
+  yrGo.classList.toggle('is-dim', !q.value.trim() || root.dataset.allChecked !== '1');
+  yrGo.disabled = Y.busy || cool;
+  const m = $('.yr-more', yrBody);
+  if (m) m.disabled = Y.busy || cool;
+}
+
+// 題が入らなければ 18px まで下げる（その先は「…」）
+function yrFit() {
+  const t = $('.yr-title', yrBody);
+  if (!t || yr.hidden) return;
+  t.style.fontSize = '';
+  let fs = 24;
+  while (fs > 18 && t.scrollWidth > t.clientWidth + 0.5) { fs -= 1; t.style.fontSize = `${fs}px`; }
+}
+
+// 欄の中身を替え、箱の高さを今の高さから新しい高さへ 200ms で動かす（開くときは 0 から）
+let yrAnim = null;
+function yrSet(fn) {
+  if (Y.shut) { fn(); return Promise.resolve(); }
+  const h0 = yr.hidden ? 0 : yr.getBoundingClientRect().height;
+  if (yrAnim) { yrAnim.cancel(); yrAnim = null; }
+  Y.open = true;
+  yr.hidden = false;
+  fn();
+  yrFit();
+  const h1 = yr.getBoundingClientRect().height;
+  invalidate();
+  updateNow();
+  if (Math.abs(h1 - h0) < 0.5 || !dur(200)) return Promise.resolve();
+  const a = yr.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: 200, easing: 'steps(6, end)' });
+  yrAnim = a;
+  return a.finished.then(() => { if (yrAnim === a) yrAnim = null; invalidate(); updateNow(); }, () => {});
+}
+
+function yrClose() {
+  if (Y.busy) Y.shut = true;
+  if (!Y.open) return;
+  Y.open = false;
+  const h0 = yr.getBoundingClientRect().height;
+  if (yrAnim) { yrAnim.cancel(); yrAnim = null; }
+  const done = () => { yr.hidden = true; yrCover.hidden = true; invalidate(); updateNow(); };
+  if (!dur(200)) { done(); return; }
+  const a = yr.animate([{ height: `${h0}px` }, { height: '0px' }], { duration: 200, easing: 'steps(6, end)', fill: 'forwards' });
+  yrAnim = a;
+  a.finished.then(() => { if (yrAnim === a) yrAnim = null; done(); a.cancel(); }, () => {});
+}
+
+function yrChipsSet(show) {
+  const xs = show ? Y.list.filter((n) => { const g = Y.genres.get(n); return !g || g.mode !== 'none'; }) : [];
+  yrChips.hidden = !xs.length;
+  yrChips.innerHTML = xs.map((n) => `<button class="yr-chip" type="button" data-g="${esc(n)}" title="${esc(n)}" aria-pressed="${n === Y.active}">${esc(n)}</button>`).join('');
+}
+
+// さっきの: 新しい順に HIST 本まで。記事が出ていないときと1本目のときは出さない
+function yrHistSet() {
+  const xs = Y.art ? Y.hist.slice(1, 1 + HIST) : [];
+  yrHist.hidden = !xs.length;
+  yrHist.innerHTML = xs.length
+    ? '<span class="yr-hl">さっきの</span>' + xs.map((a) => `<a href="${esc(yrURL(a.title))}" target="_blank" rel="noopener">${esc(a.title)}</a>`).join('')
+    : '';
+}
+
+// 3行目の所に文を出す（札は chips のときだけ残す）
+function yrMsg(text, chips, waiting = false) {
+  Y.art = null;
+  yrCover.hidden = true;
+  return yrSet(() => {
+    yrChipsSet(chips);
+    yrBody.innerHTML = `<p class="yr-msg${waiting ? ' is-wait' : ''}">${esc(text)}</p>`;
+    yrHistSet();
+  });
+}
+
+// 待ちの姿: 記事が出ていれば3〜5行目を覆って「刷っています」。出ていなければ3行目の所に出す
+function yrWait(chips) {
+  if (Y.art && Y.open && !yr.hidden) {
+    yrCover.getAnimations().forEach((a) => a.cancel());
+    yrCover.textContent = YR.wait;
+    yrCover.hidden = false;
+    return Promise.resolve();
+  }
+  return yrMsg(YR.wait, chips, true);
+}
+
+function yrArtHTML(a, g, name) {
+  const url = esc(yrURL(a.title));
+  const count = g.mode === 'direct' ? YR.direct(name, g.total) : YR.deep(name, g.total);
+  return `<p class="yr-title"><a href="${url}" target="_blank" rel="noopener">${esc(a.title)}</a></p>`
+    + (a.extract ? `<p class="yr-ext">${esc(a.extract)}</p>` : '')
+    + `<div class="yr-foot"><a class="pn-link" href="${url}" target="_blank" rel="noopener">Wikipedia で読む</a><span class="yr-count">${esc(count)}</span><button class="yr-more" type="button">別のを刷る</button></div>`;
+}
+
+// 刷る: 覆ったまま中身を替え、覆いを下へ 240ms で送る
+async function yrPaint(a, g, name) {
+  if (document.fonts && document.fonts.load) {
+    await Promise.race([
+      Promise.all([
+        document.fonts.load('700 24px "M PLUS 1 Code"', a.title),
+        document.fonts.load('400 14px "Zen Kaku Gothic New"', a.extract || 'あ'),
+        document.fonts.load('500 12px "M PLUS 1 Code"', name),
+      ]).catch(() => {}),
+      wait(800),
+    ]);
+  }
+  Y.art = a;
+  Y.active = name;
+  Y.hist = [a, ...Y.hist.filter((x) => x.title !== a.title)].slice(0, 12);
+  yrCover.getAnimations().forEach((x) => x.cancel());
+  yrCover.textContent = '';
+  yrCover.hidden = false;
+  const grow = yrSet(() => { yrChipsSet(true); yrBody.innerHTML = yrArtHTML(a, g, name); yrHistSet(); });
+  const H = yrStage.getBoundingClientRect().height;
+  if (Y.shut || !dur(240) || H < 1) { yrCover.hidden = true; await grow; return; }
+  const s = yrCover.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${H}px)` }], { duration: 240, easing: 'steps(6, end)', fill: 'forwards' });
+  await Promise.all([grow, s.finished.catch(() => {})]);
+  if (yrCover.getAnimations().includes(s)) { yrCover.hidden = true; s.cancel(); }
+}
+
+function yrCool() {
+  Y.until = Date.now() + COOL;
+  const tick = () => {
+    const left = Y.until - Date.now();
+    if (left <= 0) { Y.until = 0; yrGo.textContent = YR.go; yrControls(); return; }
+    yrGo.textContent = `あと${Math.ceil(left / 1000)}秒`;
+    yrControls();
+    setTimeout(tick, left % 1000 || 1000);
+  };
+  tick();
+}
+
+function yrErr(st) {
+  if (st === 429) { yrCool(); return yrMsg(YR.busy, Y.list.length > 0); }
+  return yrMsg(YR.fail, Y.list.length > 0);
+}
+
+// 手持ちから1本出す。切れていたら引く1回と中身1回（初めの引きの題があればそれを使う）
+async function yrTake(name, g) {
+  if (!g.stock.length) {
+    let titles = g.fresh;
+    g.fresh = null;
+    if (!titles) {
+      const r = await drawGenre(name, g.mode === 'direct');
+      if (r.status !== 200) return { err: r.status };
+      g.total = r.total;
+      titles = r.titles;
+    }
+    if (titles.length) {
+      const c = await articlesOf(titles);
+      if (c.status !== 200) return { err: c.status };
+      const cur = Y.art ? Y.art.title : '';
+      const fresh = c.kept.filter((x) => !g.seen.has(x.title));
+      g.stock = fresh.length ? fresh : c.kept.filter((x) => x.title !== cur);
+    }
+  }
+  const a = g.stock.shift() || null;
+  if (a) g.seen.add(a.title);
+  return a;
+}
+
+// j 番目の候補から刷る。1回の押しで新しく引くのは3候補まで。引いた物が全部外れたら次の候補へ1回だけ移る
+async function yrPrint(j) {
+  let tried = 0, moved = false, live = false;
+  for (let i = j; i < Y.list.length; i++) {
+    const name = Y.list[i];
+    let g = Y.genres.get(name);
+    if (g && g.mode === 'none') continue;
+    if (!g || !g.stock.length) {
+      if (tried >= 3) break;
+      tried++;
+    }
+    if (!g) {
+      let r = await drawGenre(name, false);
+      if (r.status !== 200) return yrErr(r.status);
+      let mode = 'deep';
+      if (r.total > BIG || r.warn) {
+        r = await drawGenre(name, true);
+        if (r.status !== 200) return yrErr(r.status);
+        mode = 'direct';
+        if (r.total < 10) { Y.genres.set(name, { mode: 'none' }); continue; }
+      }
+      g = { mode, total: r.total, stock: [], seen: new Set(), fresh: r.titles };
+      Y.genres.set(name, g);
+    }
+    live = true;
+    const a = await yrTake(name, g);
+    if (a && a.err !== undefined) return yrErr(a.err);
+    if (a) return yrPaint(a, g, name);
+    Y.active = name;
+    if (moved) break;
+    moved = true;
+  }
+  if (live) return yrMsg(YR.empty, true);
+  return yrMsg(YR.none(Y.word), false);
+}
+
+async function yrRun(fn) {
+  if (Y.busy || Date.now() < Y.until) return;
+  Y.busy = true;
+  Y.shut = false;
+  root.dataset.yrBusy = '1';
+  yrControls();
+  try { await fn(); } catch (e) {
+    Y.err = String(e && e.stack || e);
+    await yrMsg(YR.fail, Y.list.length > 0);
+  } finally {
+    Y.busy = false;
+    Y.shut = false;
+    root.dataset.yrBusy = '0';
+    yrControls();
+    root.dataset.yrDone = String(++yrDone);
+  }
+}
+
+function yrPress() {
+  if (Y.busy || Date.now() < Y.until) return;
+  if (!q.value.trim()) { q.focus(); return; }
+  applyQuery(q.value);
+  yrRun(async () => {
+    if (root.dataset.allChecked !== '1') { await yrMsg(YR.before, false); return; }
+    const word = yrWord(q.value);
+    if (!word) { q.focus(); return; }
+    if (STOP.test(word)) {
+      Y.word = word; Y.list = []; Y.active = '';
+      await yrMsg(YR.stop, false);
+      return;
+    }
+    // 同じ言葉なら、今のジャンルから次の1本
+    if (word === Y.word && Y.list.length) {
+      await yrWait(true);
+      await yrPrint(Math.max(0, Y.list.indexOf(Y.active)));
+      return;
+    }
+    Y.word = word; Y.list = []; Y.active = '';
+    await yrMsg(YR.wait, false, true);
+    let list = Y.cands.get(word);
+    if (!list) {
+      const r = await genreCands(word);
+      if (r.status !== 200) { await yrErr(r.status); return; }
+      list = genreList(word, r);
+      Y.cands.set(word, list);
+    }
+    Y.list = list;
+    await yrPrint(0);
+  });
+}
+
+yrGo.addEventListener('click', yrPress);
+$('#yr-close').addEventListener('click', yrClose);
+yrBody.addEventListener('click', (e) => {
+  if (!e.target.closest('.yr-more')) return;
+  yrRun(async () => { await yrWait(true); await yrPrint(Math.max(0, Y.list.indexOf(Y.active))); });
+});
+yrChips.addEventListener('click', (e) => {
+  const b = e.target.closest('.yr-chip');
+  if (!b || Y.busy || Date.now() < Y.until) return;
+  const j = Y.list.indexOf(b.dataset.g);
+  if (j < 0) return;
+  Y.active = b.dataset.g;
+  for (const x of $$('.yr-chip', yrChips)) x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+  yrRun(async () => { await yrWait(true); await yrPrint(j); });
+});
+q.addEventListener('input', yrControls);
+addEventListener('resize', yrFit);
 
 /* ---------- 題・説明・左の欄の割り付け ---------- */
 
@@ -1002,10 +1328,10 @@ async function fontsBase() {
   if (!document.fonts || !document.fonts.load) return;
   await Promise.race([
     Promise.all([
-      document.fonts.load('900 56px "Zen Kaku Gothic New"', 'きのう、おととい日本が読んだもの。0123456789,年月日回刷る'),
+      document.fonts.load('900 56px "Zen Kaku Gothic New"', 'きのう、おととい日本が読んだもの。0123456789,年月日回刷るランダムに1本刷る別のをあと秒'),
       document.fonts.load('400 15px "Zen Kaku Gothic New"', '日本語版 Wikipedia で月日（日月火水木金土）に読まれた記事を、多い順に1本のレシートにしました。行が右の数字が回数です。付は2015年7から選べ合計この上位200出典は公開データ閲覧と世界標準時間朝9から翌成人向け事件外しています当たったまとめ＝前の2倍以上に増えた（新を含む）3本入っているカテゴリ名前'),
-      document.fonts.load('500 20px "M PLUS 1 Code"', 'さがす：気になる言葉前の日は圏外増えた順減った順読まれた順位記事8日間回数から新＝上位1000の外日本語版 Wikipedia年月日（）〜◀▶次リンクを写すきのうに戻る写しましたその付ありません数があるのは2015年7月1日からですまだ来ていない出て刷るカテゴリの点この組数なし「」'),
-      document.fonts.load('700 20px "M PLUS 1 Code"', '0123456789,年月日（）日月火水木金土小計合計点回▲%新日付'),
+      document.fonts.load('500 20px "M PLUS 1 Code"', 'さがす：気になる言葉前の日は圏外増えた順減った順読まれた順位記事8日間回数から新＝上位1000の外日本語版 Wikipedia年月日（）〜◀▶次リンクを写すきのうに戻る写しましたその付ありません数があるのは2015年7月1日からですまだ来ていない出て刷るカテゴリの点この組数なし「」しまう刷っていますジャンルの記事本から直下さっきの8日ぶんの確かめが終わると刷れますこの言葉のジャンルは刷りません。成人向けと事件の記事は外しています。Wikipedia が混んでいます。45秒おいてから刷れます。取れませんでした。少し置いてからもう一度どうぞに合うジャンルが見つかりませんほかの言葉でどうぞこのジャンルからは刷れる記事がありませんでした0123456789,'),
+      document.fonts.load('700 20px "M PLUS 1 Code"', '0123456789,年月日（）日月火水木金土小計合計点回▲%新日付ランダムウィキペディア'),
       document.fonts.load('500 13px "Roboto Mono"', '0123456789/ '),
     ]).catch(() => {}),
     wait(2500),
@@ -1095,6 +1421,7 @@ async function rest() {
   stats.restBatches = r.batches;
   stats.restDoneAt = performance.now();
   root.dataset.allChecked = '1';
+  yrControls();
   await showGroups();
 }
 

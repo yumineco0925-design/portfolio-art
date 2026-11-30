@@ -68,6 +68,15 @@
         <div class="p-search">
           <label for="q">さがす：</label>
           <div class="field"><input id="q" type="search" placeholder="気になる言葉" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>
+          <button class="yr-go is-dim" id="yr-go" type="button">ランダムに1本刷る</button>
+        </div>
+        <div class="yr" id="yr" hidden>
+          <div class="yr-in">
+            <div class="yr-top"><span class="yr-name">ランダムウィキペディア</span><button class="yr-close" id="yr-close" type="button">しまう</button></div>
+            <div class="yr-chips" id="yr-chips" role="group" aria-label="ジャンル" hidden></div>
+            <div class="yr-stage" id="yr-stage" aria-live="polite"><div class="yr-body" id="yr-body"></div><div class="yr-cover" id="yr-cover" aria-hidden="true" hidden></div></div>
+            <div class="yr-hist" id="yr-hist" hidden></div>
+          </div>
         </div>
         <div class="tabs" role="group" aria-label="並べ方">
           <button class="tab" type="button" data-m="new" aria-pressed="false">前の日は圏外</button>

@@ -6,8 +6,11 @@ export const MIN = Date.UTC(2015, 6, 1);
 
 // 名前空間つきの題（特別: Wikipedia: ファイル: など）
 const NS = /^(特別|Special|Wikipedia|WP|Help|ヘルプ|ファイル|File|画像|Image|Template|Category|Portal|ポータル|プロジェクト|Project|ノート|Talk|利用者|User|MediaWiki|Module|モジュール|Draft|メディア|Media|TimedText|Gadget)([‐\-_ ]?(ノート|会話|talk))?:/i;
-export const ADULT = /AV女優|アダルト|ポルノ|性風俗|成人向け|性行為|性的|官能|わいせつ|性犯罪|性加害|ヌード|セックストイ|性具|性玩具|肛門性愛|蔑称|差別用語/;
+// ヌードル・ヤングアダルト・アダルトチルドレン・官能基・官能検査・官能評価は外さない
+export const ADULT = /AV女優|(?<!ヤング)アダルト(?!チルドレン)|ポルノ|性風俗|成人向け|性行為|性的|官能(?!基|検査|評価)|わいせつ|性犯罪|性加害|ヌード(?!ル)|セックストイ|性具|性玩具|肛門性愛|蔑称|差別用語/;
 export const VIOLENT = /殺人事件|殺害事件|自殺事件|バラバラ殺人|大量殺人|殺人犯|殺人被害者|ハイジャック事件|(昭和|平成|令和)時代の事件|日本のテロ/;
+// 寄り道で止める語（言葉・候補のジャンルの名前・引いた記事の題とカテゴリに当てる）
+export const STOP = new RegExp(`${ADULT.source}|${VIOLENT.source}|事件|犯罪|殺|死刑|自殺|テロ|虐待|虐殺|暴力|誘拐|事故|災害|麻薬|薬物|売春`);
 
 export const utc0 = (t) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
 export const ymd = (t, sep) => {
@@ -237,3 +240,107 @@ export async function checkTitles(titles, opt = {}) {
 
 export function verdictOf(article) { return verdicts.get(article) || { keep: false, kind: 'nocat', where: '取れない', cats: [] }; }
 export function hasVerdict(article) { return verdicts.has(article); }
+
+/* ---------- 寄り道（言葉のジャンルから記事を1本刷る） ---------- */
+
+// 寄り道の取得は1回きりで聞き直さない。返すのは状態の番号（通信で取れなければ 0）と中身。
+export const ynet = { calls: 0, search: 0, plain: 0, n429: 0, log: [] };
+const GAP = 2000;
+let lastSearch = -Infinity;
+let line = Promise.resolve();
+
+async function once(url, kind, at = performance.now()) {
+  const rec = { kind, at, status: 0 };
+  ynet.calls++;
+  if (kind === 'content') ynet.plain++;
+  ynet.log.push(rec);
+  try {
+    const r = await fetch(url);
+    rec.status = r.status;
+    if (r.status === 429) ynet.n429++;
+    if (!r.ok) return { status: r.status, json: null };
+    const json = await r.json();
+    return { status: json && json.query ? r.status : 0, json };
+  } catch (e) { return { status: 0, json: null }; }
+}
+
+const yURL = (o) => API + new URLSearchParams({ ...o, format: 'json', formatversion: '2', origin: '*' });
+
+// 検索は1本ずつ並べ、前の検索の始まりから 2000ms 以上あける
+function searchOnce(o, kind) {
+  const run = async () => {
+    for (let w = lastSearch + GAP - performance.now(); w > 0; w = lastSearch + GAP - performance.now()) await sleep(Math.ceil(w));
+    lastSearch = performance.now();
+    ynet.search++;
+    return once(yURL(o), kind, lastSearch);
+  };
+  const p = line.then(run, run);
+  line = p.catch(() => {});
+  return p;
+}
+
+const strip = (t) => t.replace(/^Category:/, '');
+
+// 言葉と同じ名前の記事（転送の先）のカテゴリと、名前に言葉を含むカテゴリを1回で取る
+export async function genreCands(word) {
+  const r = await searchOnce({
+    action: 'query', titles: word, redirects: '1', prop: 'categories', clshow: '!hidden', cllimit: 'max',
+    list: 'search', srnamespace: '14', srsearch: `intitle:"${word}"`, srlimit: '50', srprop: '',
+  }, 'cand');
+  if (r.status !== 200) return { status: r.status };
+  const q = r.json.query;
+  const pg = (q.pages || [])[0];
+  const page = pg && !pg.missing && !pg.invalid ? { title: pg.title, cats: (pg.categories || []).map((c) => strip(c.title)) } : null;
+  return { status: 200, page, found: (q.search || []).map((s) => strip(s.title)) };
+}
+
+// ジャンルから無作為に10本（direct なら直下だけ）。当たりの数と、下位のカテゴリが多すぎるという警告の有無も返す。
+export async function drawGenre(cat, direct) {
+  const r = await searchOnce({
+    action: 'query', list: 'search', srnamespace: '0', srsearch: `${direct ? 'incategory' : 'deepcat'}:"${cat}"`,
+    srsort: 'random', srlimit: '10', srinfo: 'totalhits', srprop: '',
+  }, direct ? 'direct' : 'deep');
+  if (r.status !== 200) return { status: r.status };
+  const q = r.json.query;
+  const w = r.json.warnings && r.json.warnings.search;
+  return { status: 200, total: q.searchinfo ? q.searchinfo.totalhits : (q.search || []).length, titles: (q.search || []).map((s) => s.title), warn: !!(w && w.warnings) };
+}
+
+// 引いた題のカテゴリ・冒頭の1文・曖昧さ回避の印（普通の取得、列に並べない）。止める語に当たる物は捨てる。
+export async function articlesOf(titles) {
+  const pages = new Map();
+  const norm = new Map();
+  const red = new Map();
+  let cont = {};
+  for (let k = 0; k < 4; k++) {
+    const r = await once(yURL({
+      action: 'query', prop: 'categories|extracts|pageprops', clshow: '!hidden', cllimit: 'max',
+      exintro: '1', explaintext: '1', exsentences: '1', exlimit: '10', ppprop: 'disambiguation', redirects: '1',
+      titles: titles.join('|'), ...cont,
+    }), 'content');
+    if (r.status !== 200) return { status: r.status };
+    const q = r.json.query;
+    for (const n of q.normalized || []) norm.set(n.from, n.to);
+    for (const n of q.redirects || []) red.set(n.from, n.to);
+    for (const pg of q.pages || []) {
+      if (!pages.has(pg.title)) pages.set(pg.title, { title: pg.title, ns: pg.ns, bad: !!(pg.missing || pg.invalid), cats: [], extract: '', disamb: false });
+      const o = pages.get(pg.title);
+      for (const c of pg.categories || []) o.cats.push(strip(c.title));
+      if (pg.extract) o.extract = pg.extract;
+      if (pg.pageprops && 'disambiguation' in pg.pageprops) o.disamb = true;
+    }
+    if (r.json.continue) cont = r.json.continue; else break;
+  }
+  const out = [];
+  const seen = new Set();
+  for (const t of titles) {
+    let f = norm.get(t) ?? t;
+    f = red.get(f) ?? f;
+    const o = pages.get(f);
+    if (!o || seen.has(o.title)) continue;
+    seen.add(o.title);
+    if (o.bad || o.ns !== 0 || o.disamb || /一覧/.test(o.title) || STOP.test(o.title) || o.cats.some((c) => STOP.test(c))) continue;
+    out.push({ title: o.title, extract: o.extract.replace(/\s+/g, ' ').trim() });
+  }
+  return { status: 200, kept: out };
+}
