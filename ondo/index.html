@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>いま、何度。</title>
+<meta name="description" content="気象庁の観測所が10分ごとに測る全国の気温を、自動販売機の缶に見立てて寒い順に並べました。">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F5C400">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F5C400'/%3E%3Crect x='9' y='4' width='14' height='24' rx='3' fill='%23FFFFFF' stroke='%23151515' stroke-width='2'/%3E%3Crect x='10' y='5' width='12' height='3' fill='%23151515'/%3E%3Crect x='10' y='19' width='12' height='8' fill='%231456B8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://www.jma.go.jp" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>
+// 最初の描画の前に、棚の列と段と詰めるかを窓の大きさから決める（app.js の measureCols・fitRows と同じ式。ずれたら app.js が測り直す）
+(() => {
+  const d = document.documentElement, st = d.style, W = innerWidth, H = innerHeight;
+  const R = parseFloat(getComputedStyle(d).fontSize) || 16, ROW = 13.375 * R;
+  const cols = (w) => String(Math.max(1, Math.min(18, Math.floor(w / (5 * R)))));
+  if (W < 1024) {
+    st.setProperty('--cols', cols(W - 32));
+    return;
+  }
+  // 上の帯・下の帯・機械の上下の余白・一覧の上と下の段・段の間を引いた高さ
+  // 上の段は 1240 より狭いと2行、下の段はいつも1行（どちらも状態で高さを変えない）
+  const bar = W < 1240 ? 2 * 2.75 * R + 8 : 2.75 * R, pager = 2.75 * R;
+  // 窓の高さが 720 以下は、詰めた時の機械の上下の余白を 6px、一覧の段の間を 8px にする（style.css と同じ）
+  const low = H <= 720;
+  const room = (t) => H - (t ? 3.75 : 4.5) * R - (t ? 3 : 3.5) * R - 2 * (t ? (low ? 6 : 8) : 16) - bar - pager - 2 * (t ? (low ? 8 : 10) : 12);
+  // 1段は 13.375rem から。2段に足りない時は 13.125rem まで詰めて2段、それでも入らなければ1段
+  const fit = (h) => { const n = Math.floor((h + 1) / ROW); return n >= 2 ? Math.min(6, n) : h + 1 >= 2 * 13.125 * R ? 2 : 1; };
+  let tight = true, rows = fit(room(true));
+  if (H > 880 && fit(room(false)) >= rows) {
+    tight = false;
+    rows = fit(room(false));
+  }
+  // 1段の時は段を使える高さいっぱいにし、缶を 15.5rem の段と同じ割合で k 倍に描く。列は k 倍の缶の幅で数える。表は棚に使える高さ（--shelf-h）を全部使う
+  const k = rows === 1 ? Math.max(1, room(tight) / (15.5 * R)) : 1;
+  const rowH = k > 1 ? room(tight) : Math.max(13.125 * R, Math.min(room(tight) / rows, (rows === 1 ? 15.5 : 20) * R));
+  // 1366 より狭い幅は左右の余白 24px と列の間 16px、広い幅は 40px と 24px
+  st.setProperty('--cols', cols(Math.min(90 * R, W - (W < 1366 ? 64 : 104) - 23.5 * R) / k));
+  if (k > 1) st.setProperty('--can-k', k.toFixed(4));
+  st.setProperty('--rows', String(rows));
+  st.setProperty('--shelf-h', `${Math.max(room(tight), rows * rowH)}px`);
+  st.setProperty('--row-h', `${rowH}px`);
+  d.dataset.rows = String(rows);
+  if (tight) d.dataset.fit = 'tight';
+})();
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&amp;family=M+PLUS+1p:wght@500;700&amp;family=M+PLUS+Rounded+1c:wght@800&amp;family=Oswald:wght@600&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="jma.js">
+<link rel="modulepreload" href="keep.js">
+<link rel="modulepreload" href="route.js">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1 class="title">いま、何度。</h1>
+    <p class="tagline">気象庁の観測所が10分ごとに測る、全国の気温。</p>
+  </div>
+  <nav class="nav" aria-label="画面の切り替え">
+    <a class="nav-a" id="nav-obs" href="./" aria-current="page">観測所</a>
+    <a class="nav-a" id="nav-watch" href="?screen=watch"><span class="nav-t">見張り</span></a>
+  </nav>
+  <div class="clock">
+    <p class="when"><span id="when">気象庁から時刻を取っています</span><span class="note" id="note" hidden></span></p>
+    <label class="auto"><input type="checkbox" role="switch" id="auto" checked><span class="sw" aria-hidden="true"></span><span class="auto-t">10分ごとに取り直す</span></label>
+  </div>
+</header>
+
+<main class="machine" id="machine">
+  <section class="front" aria-labelledby="shelf-h">
+    <div class="bar">
+      <h2 class="shelf-h" id="shelf-h">観測所<span class="shelf-n" id="count"></span></h2>
+      <div class="seg" role="group" aria-label="見方">
+        <button type="button" class="seg-b" data-view="can" aria-pressed="true">缶</button>
+        <button type="button" class="seg-b" data-view="table" aria-pressed="false">表</button>
+      </div>
+      <div class="find-w">
+        <label class="vh" for="find">名前や都道府県で探す</label>
+        <input class="find" id="find" type="search" placeholder="名前や都道府県で探す" autocomplete="off" enterkeyhint="search" maxlength="20">
+      </div>
+      <div class="chips" role="group" aria-label="並びと絞り込み">
+        <button type="button" class="chip chip-sort" data-chip="sort"><span class="vh">並び：</span><span class="chip-t">寒い順</span><svg class="arr" viewBox="0 0 12 16" width="10" height="14" aria-hidden="true" focusable="false"><path d="M6 1 11 7H7.5v8h-3V7H1z"/></svg><span class="vh chip-next">　押すと暖かい順にします</span></button>
+        <button type="button" class="chip chip-f" data-chip="frz" aria-pressed="false">氷点下だけ</button>
+        <button type="button" class="chip chip-f" data-chip="snow" aria-pressed="false">雪のある所</button>
+        <button type="button" class="chip chip-f" data-chip="high" aria-pressed="false">標高1000m以上</button>
+      </div>
+    </div>
+
+    <div class="glass" id="glass">
+      <ol class="shelf" id="shelf" aria-labelledby="shelf-h"></ol>
+      <div class="tbl" id="tbl" hidden>
+        <table class="grid" aria-labelledby="shelf-h">
+          <thead>
+            <tr aria-rowindex="1">
+              <th scope="col" class="c-name" data-key="name"><button type="button" class="sort-b" data-key="name"><span class="sort-t">名前</span><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg></button></th>
+              <th scope="col" class="c-pref" data-key="pref"><button type="button" class="sort-b" data-key="pref"><span class="sort-t">都道府県</span><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg></button></th>
+              <th scope="col" class="c-alt num" data-key="alt"><button type="button" class="sort-b" data-key="alt"><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg><span class="sort-t">標高</span></button></th>
+              <th scope="col" class="c-temp num" data-key="temp"><button type="button" class="sort-b" data-key="temp"><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg><span class="sort-t">気温</span></button></th>
+              <th scope="col" class="c-snow num" data-key="snow"><button type="button" class="sort-b" data-key="snow"><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg><span class="sort-t">積雪</span></button></th>
+              <th scope="col" class="c-watch" data-key="watch"><button type="button" class="sort-b" data-key="watch"><span class="sort-t">見張り</span><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="state" id="state">
+        <p class="state-t" id="state-t">気象庁から値を取っています。</p>
+        <button type="button" class="retry" id="retry" hidden>もう一度取る</button>
+      </div>
+      <p class="keyhint" id="keyhint" aria-hidden="true" hidden><span id="key-move">矢印で隣</span>　<kbd>Enter</kbd> で開く　<kbd>Esc</kbd> で戻る</p>
+    </div>
+
+    <div class="pager">
+      <button type="button" class="pg" id="prev" aria-disabled="true"><span class="pg-i" aria-hidden="true">◀</span><span class="pg-t">前の<span id="prev-n">36</span><span id="prev-u">本</span></span></button>
+      <button type="button" class="pg" id="next" aria-disabled="true"><span class="pg-t">次の<span id="next-n">36</span><span id="next-u">本</span></span><span class="pg-i" aria-hidden="true">▶</span></button>
+      <p class="range" id="range"></p>
+      <div class="legend" id="legend">
+        <p class="vh">缶の胴の色は気温の段です。氷点下5度、0度、5度、10度、15度、20度が境目で、15度から上が「あったか〜い」、下が「つめた〜い」です。白い帽子は積雪です。</p>
+        <div class="lg-fig" aria-hidden="true">
+          <span class="lg lg-cold">つめた〜い</span>
+          <span class="lg-bar"><span class="lg-t t0"></span><span class="lg-t t1"></span><span class="lg-t t2"></span><span class="lg-t t3"></span><span class="lg-t t4"></span><span class="lg-t t5"></span><span class="lg-t t6"></span></span>
+          <span class="lg lg-hot">あったか〜い</span>
+          <span class="lg-ticks"><span>−5</span><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span class="lg-u">℃</span></span>
+          <span class="lg-snow"><span class="lg-cap"></span>積雪</span>
+        </div>
+      </div>
+      <button type="button" class="seal" id="seal" aria-expanded="false" aria-controls="seal-box" data-hash="e25b606f0e622f05fcce99c811b06e05a7087b8306aac1c6337059288a46595a"><span class="seal-k">検査</span> <span class="seal-v">済</span></button>
+    </div>
+    <div class="seal-box" id="seal-box" hidden>
+      <dl class="seal-dl">
+        <div><dt>検査した日</dt><dd data-m="date">2026年12月14日</dd></div>
+        <div><dt>検査で見つかった違反</dt><dd data-m="errors">0件</dd></div>
+        <div><dt>文字と地の色の比（いちばん低い所）</dt><dd data-m="ratio">4.98:1</dd></div>
+        <div><dt>キーボードだけで終えた操作</dt><dd data-m="keys">9つのうち9つ（広い画面と狭い画面の両方）</dd></div>
+      </dl>
+      <div class="seal-sw" role="group" aria-label="見え方を試す">
+        <button type="button" class="look" data-look="mono" aria-pressed="false">色を消す</button>
+        <button type="button" class="look" data-look="big" aria-pressed="false">字を2倍</button>
+        <button type="button" class="look" data-look="wide" aria-pressed="false">字の間を広げる</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel idle" id="panel" aria-labelledby="d-name">
+    <a class="back" id="back" href="./"><span aria-hidden="true">◀ </span>一覧へ戻る</a>
+    <div class="d-head">
+      <h2 class="d-name" id="d-name" tabindex="-1">観測所を選ぶと、ここに出ます</h2>
+      <input class="copy-url" id="copy-url" type="text" readonly hidden aria-label="この観測所のリンク">
+      <button type="button" class="copy" id="copy" hidden>リンクをコピー</button>
+    </div>
+    <div class="lcd" id="lcd">
+      <div class="lcd-k"><span id="lcd-k">いちばん寒い</span></div>
+      <div class="lcd-v" id="lcd-v"><span aria-hidden="true">--.-</span></div>
+    </div>
+    <div class="info" id="info">
+      <p class="d-hint" id="d-hint">気温、きょうの最低と最高、過去24時間の線が出ます。</p>
+      <div class="d-ghost" aria-hidden="true"><p class="d-cap">過去24時間</p><div class="d-ghost-box"></div></div>
+      <div class="d-body" id="d-body" hidden>
+        <div class="d-id">
+          <p class="d-yomi" id="d-yomi"></p>
+          <p class="d-where" id="d-where"></p>
+          <p class="d-out" id="d-out" hidden></p>
+        </div>
+        <dl class="d-day" id="d-day">
+          <div><dt><span class="d-today">きょうの</span>最低</dt><dd id="d-min">…</dd></div>
+          <div><dt><span class="d-today">きょうの</span>最高</dt><dd id="d-max">…</dd></div>
+          <div id="d-snow-row" hidden><dt>積雪</dt><dd id="d-snow"></dd></div>
+        </dl>
+        <figure class="d-line">
+          <figcaption class="d-cap">過去24時間</figcaption>
+          <div class="d-chart" id="d-chart"></div>
+        </figure>
+      </div>
+    </div>
+    <div class="wbox" id="wbox">
+      <button type="button" class="watch" id="watch-btn" aria-disabled="true">見張る</button>
+      <div class="wctl" id="wctl" hidden>
+        <p class="w-say"><span class="wtag" id="w-tag" aria-hidden="true"></span><span class="w-txt" id="w-txt" tabindex="-1"></span><span class="w-now" id="w-now"></span></p>
+        <div class="w-row">
+          <div class="w-grp" role="group" aria-label="境目">
+            <button type="button" class="w-b" id="w-down"><span class="vh">境目を</span>−1℃</button>
+            <button type="button" class="w-b" id="w-up"><span class="vh">境目を</span>+1℃</button>
+          </div>
+          <div class="w-grp" role="group" aria-label="向き">
+            <button type="button" class="w-b w-dir" data-dir="below" aria-pressed="true">下回ったら</button>
+            <button type="button" class="w-b w-dir" data-dir="above" aria-pressed="false">上回ったら</button>
+          </div>
+          <button type="button" class="w-b w-off" id="w-off"><span class="vh">見張りを</span>外す</button>
+        </div>
+      </div>
+      <p class="undo" id="w-undo" hidden><span class="undo-t">外しました</span><button type="button" class="undo-b" id="w-undo-b">元に戻す</button></p>
+    </div>
+  </section>
+  <aside class="tray" id="tray" aria-labelledby="tray-h">
+    <div class="tray-top">
+      <h2 class="tray-h" id="tray-h">取り出し口</h2>
+      <p class="tray-c" id="tray-count"></p>
+      <a class="tray-all" id="tray-all" href="?screen=watch">すべて<span class="vh">の見張り</span></a>
+    </div>
+    <div class="tray-in" id="tray-in">
+      <ul class="tray-ul">
+        <li class="tray-row tray-empty">見張ると、ここに出てきます。</li>
+        <li class="tray-row tray-ghost" aria-hidden="true"></li>
+        <li class="tray-row tray-ghost" aria-hidden="true"></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<main class="room" id="room" aria-labelledby="room-h" hidden>
+  <h2 class="room-h" id="room-h" tabindex="-1">見張り</h2>
+  <section class="room-sec room-w" aria-labelledby="w-h">
+    <h3 class="room-sh" id="w-h">見張っている観測所</h3>
+    <ul class="room-list" id="w-list"></ul>
+  </section>
+  <section class="room-sec room-a-sec" aria-labelledby="a-h">
+    <h3 class="room-sh" id="a-h">知らせ</h3>
+    <ol class="room-list lcd-list" id="a-list"></ol>
+  </section>
+</main>
+
+<footer class="foot">
+  <svg class="spk" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" focusable="false"><rect x="4" y="6" width="24" height="20" rx="3" fill="none" stroke="#F4F1EA" stroke-width="2"/><g fill="#F4F1EA"><circle cx="10" cy="11" r="1.5"/><circle cx="16" cy="11" r="1.5"/><circle cx="22" cy="11" r="1.5"/><circle cx="10" cy="16" r="1.5"/><circle cx="16" cy="16" r="1.5"/><circle cx="22" cy="16" r="1.5"/><circle cx="10" cy="21" r="1.5"/><circle cx="16" cy="21" r="1.5"/><circle cx="22" cy="21" r="1.5"/></g></svg>
+  <p class="caption" id="caption" role="status" aria-live="polite" aria-atomic="true"></p>
+  <div class="src">
+    <p>出典：気象庁ホームページ（<a href="https://www.jma.go.jp/bosai/amedas/">https://www.jma.go.jp/bosai/amedas/</a>）</p>
+    <p>気象庁「アメダス」の気温と積雪を加工して作成。</p>
+    <p>缶の色と15℃の分け目はこの自販機の決まりで、気象庁の区分ではありません。</p>
+  </div>
+</footer>
+</body>
+</html>

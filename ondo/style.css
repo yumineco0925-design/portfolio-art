@@ -1,0 +1,1742 @@
+:root {
+  --page: #F5C400;
+  --body: #F4F1EA;
+  --win: #FFFFFF;
+  --ink: #151515;
+  --hot: #D8261C;
+  --cold: #1456B8;
+  --amber: #FFB000;
+  --mute: #6b665c;
+  /* 気温の7段（5℃刻み）。t1 は帯の青、t6 は帯の赤と同じ値 */
+  --t0: #0B2559;
+  --t1: #1456B8;
+  --t2: #4A90E2;
+  --t3: #93C2F2;
+  --t4: #D3E6F9;
+  --t5: #F4A690;
+  --t6: #D8261C;
+  --f-round: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif;
+  --f-body: "M PLUS 1p", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --f-num: "Oswald", "Arial Narrow", sans-serif;
+  --f-dot: "DotGothic16", monospace;
+  --fs-12: .75rem;
+  --fs-14: .875rem;
+  --fs-16: 1rem;
+  --fs-20: 1.25rem;
+  --fs-28: 1.75rem;
+  --fs-36: 2.25rem;
+  --fs-96: 6rem;
+  /* 押す所の高さ。棚の1段の高さ（--row-h、13.125rem〜20rem。1段の時は 15.5rem まで）と棚に使える高さ（--shelf-h）は app.js と index.html の head の script が html に書く */
+  --ctl-h: 2.75rem;
+  --row-h: 13.375rem;
+  /* 気温の段の色。段の class（.t0〜.t6・.tx）が無い所は白 */
+  --t: var(--win);
+  --t-ink: var(--ink);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html {
+  background: var(--page);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* フォーカスで送った時に、部品を窓の端に付けない */
+  scroll-padding-block: 16px;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-weight: 500;
+  font-size: var(--fs-16);
+  line-height: 1.6;
+}
+
+h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button, input { font: inherit; color: inherit; margin: 0; }
+
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* 気温の段: 変数を置くだけ。塗るのは使う側（缶の胴・凡例・表の四角・取り出し口の蓋） */
+.t0 { --t: var(--t0); --t-ink: var(--win); }
+.t1 { --t: var(--t1); --t-ink: var(--win); }
+.t2 { --t: var(--t2); --t-ink: var(--ink); }
+.t3 { --t: var(--t3); --t-ink: var(--ink); }
+.t4 { --t: var(--t4); --t-ink: var(--ink); }
+.t5 { --t: var(--t5); --t-ink: var(--ink); }
+.t6 { --t: var(--t6); --t-ink: var(--win); }
+.tx { --t: var(--win); --t-ink: var(--ink); }
+
+/* 押す所の形: 高さ --ctl-h、角は丸く */
+.nav-a, .auto, .chip, .seg-b, .pg, .copy, .look, .w-b, .undo-b, .r-off, .retry, .d-clear, .back {
+  min-height: var(--ctl-h);
+  border-radius: 999px;
+}
+
+/* 上の帯 */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  min-height: 4.5rem;
+  padding: 0 40px;
+}
+.brand { display: flex; align-items: baseline; gap: 20px; min-width: 0; }
+.title {
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-36);
+  line-height: 1;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.tagline { font-size: var(--fs-14); font-weight: 700; }
+
+/* 画面の切り替えと見方の切り替え: 1つの枠の中で選ぶ。枠の高さを --ctl-h にし、押せる所は枠の上下まで広げる */
+.nav, .seg {
+  display: flex;
+  height: var(--ctl-h);
+  padding: 2px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--win);
+}
+.nav { margin-left: auto; }
+.nav-a, .seg-b {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  height: 100%;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  line-height: 1;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seg-b { padding: 0 14px; }
+.nav-a::after, .seg-b::after { content: ""; position: absolute; inset: -4px 0; }
+.nav-a[aria-current="page"], .seg-b[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.nav-a[aria-disabled="true"] { cursor: default; }
+.seg-b[aria-disabled="true"] { color: var(--mute); cursor: default; }
+/* 見張りの未読の数 */
+.nav-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--hot);
+  color: var(--win);
+  font-family: var(--f-body);
+  font-weight: 700;
+  font-size: var(--fs-12);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 値の時刻と、10分ごとの取り直しの入り切り */
+.clock { display: flex; align-items: center; gap: 16px; }
+.when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 210px;
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  line-height: 1.3;
+  text-align: right;
+  white-space: nowrap;
+}
+.note { font-size: var(--fs-14); }
+.auto {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 10px;
+  border: 2px solid var(--ink);
+  background: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-14);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.auto input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  font-size: 16px;
+  opacity: 0;
+  cursor: pointer;
+}
+.auto:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.sw {
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  background: var(--body);
+}
+.sw::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.auto input:checked + .sw { background: var(--ink); }
+.auto input:checked + .sw::after { left: 18px; background: var(--amber); }
+
+/* 機械: 左に一覧、右の列に1件と、その下に取り出し口 */
+.machine {
+  display: grid;
+  grid-template-columns: minmax(0, 90rem) minmax(0, 23.5rem);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "front panel" "front tray";
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px 24px;
+  padding: 16px 40px;
+}
+
+.front { grid-area: front; position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: var(--ctl-h); }
+.shelf-h {
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-20);
+  line-height: 1;
+  white-space: nowrap;
+}
+/* 数が出ても消えても、後ろの探す欄と札を横に動かさない（いちばん長いのは「916か所」） */
+.shelf-n { display: inline-block; min-width: 4.25em; margin-left: 8px; font-size: var(--fs-16); font-weight: 800; }
+
+/* 探す欄 */
+.find-w { flex: 0 1 14rem; min-width: 0; }
+.find {
+  width: 14rem;
+  max-width: 100%;
+  min-height: var(--ctl-h);
+  padding: 0 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--win);
+  font-family: var(--f-body);
+  font-weight: 500;
+  font-size: var(--fs-16);
+  line-height: 1;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.find::placeholder { color: var(--mute); opacity: 1; }
+/* 空の時は消すボタンの場所を取らない（空けた分を「名前や都道府県で探す」に回す） */
+.find:placeholder-shown::-webkit-search-cancel-button { display: none; }
+.find:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.chip {
+  --px: 10px;
+  padding: 0 var(--px);
+  border: 2px solid var(--ink);
+  background: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"], .chip-sort[data-on="true"] { background: var(--ink); color: var(--page); }
+.chip[aria-disabled="true"] { border-color: var(--mute); background: var(--body); color: var(--mute); cursor: default; }
+/* 並びの札は「暖かい順」の幅を下限にし、寒い順と入れ替えても幅を変えない。長い並びの名前は入らない分を … にする */
+.chip-sort { display: inline-flex; flex: 0 1 auto; align-items: center; justify-content: center; gap: 6px; min-width: calc(4em + .625rem + 6px + 2 * var(--px) + 4px); }
+.chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.arr { flex: 0 0 auto; width: .625rem; height: .875rem; fill: currentColor; }
+/* 掛かっている絞り込みは、地の色に加えて印でも見せる。印の幅は押す前から左右の余白に取っておき、押しても札の幅を変えない */
+.chip-f { padding: 0 calc(var(--px) + .625em); }
+.chip-f[aria-pressed="true"] { padding: 0 var(--px); }
+.chip-f[aria-pressed="true"]::before { content: "✓"; content: "✓" / ""; display: inline-block; width: 1em; margin-right: .25em; }
+.seg { flex: 0 0 auto; }
+
+/* 商品の窓 */
+.glass { position: relative; display: flex; justify-content: center; }
+/* 段の帯は1段ごとに下から数える（段の高さが替わっても、値札の下の線と札の帯の位置は同じ） */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 12), minmax(5rem, 1fr));
+  grid-auto-rows: var(--row-h);
+  width: 100%;
+  min-height: calc(var(--rows, 3) * var(--row-h));
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  background-color: var(--win);
+  background-image: linear-gradient(to top,
+    var(--ink) 0 .125rem,
+    var(--body) .125rem 4.5rem,
+    var(--ink) 4.5rem 4.625rem,
+    var(--win) 4.625rem 100%);
+  background-size: 100% var(--row-h);
+  background-repeat: repeat-y;
+}
+.shelf > li { position: relative; min-width: 0; }
+
+.slot {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+/* 枠は黒と白の二重にして、どの段の色の上でも見えるようにする */
+.slot:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.slot:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 2px var(--win);
+  pointer-events: none;
+}
+.cold { --c: var(--cold); }
+.hot { --c: var(--hot); }
+.out { --c: var(--body); }
+
+/* 缶: 頭の墨、名前の白い帯、その下の胴を気温の段の色で塗る。部品は段の下から置く */
+.can {
+  position: absolute;
+  bottom: 5.75rem;
+  left: calc(50% - 2rem);
+  width: 4rem;
+  height: 7rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: linear-gradient(to bottom, var(--ink) 0 .875rem, var(--win) .875rem 3.875rem, var(--t) 3.875rem 100%);
+}
+/* 薄い段は白の帯と分けるため、胴の上の端に墨の線を引く */
+.can.t4 { background: linear-gradient(to bottom, var(--ink) 0 .875rem, var(--win) .875rem 3.875rem, var(--ink) 3.875rem 4rem, var(--t) 4rem 100%); }
+/* 値の無い缶は白い胴に破線の枠 */
+.can.tx { border-style: dashed; }
+.can-n {
+  position: absolute;
+  top: .875rem;
+  left: 0;
+  right: 0;
+  height: 2.875rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-weight: 700;
+  font-size: var(--fs-16);
+  line-height: 1.375rem;
+  text-align: center;
+  white-space: nowrap;
+  font-feature-settings: "palt";
+  letter-spacing: 0;
+}
+/* 積雪の帽子: 墨の頭にかぶさる白い塊（白と墨の対比で見せる）。頭の墨の中に収め、名前の帯にはかからない */
+.can-snow {
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  right: -4px;
+  z-index: 1;
+  height: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 6px 6px 3px 3px;
+  background: var(--win);
+}
+.can-snow.s1 { height: 8px; }
+.can-snow.s2 { height: 11px; }
+.can-snow.s3 { height: 14px; }
+
+/* 見張りの札: 缶の頭の右に、境目と向きを字で */
+.wtag {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--page);
+  font-family: var(--f-body);
+  font-weight: 700;
+  font-size: var(--fs-12);
+  line-height: 1.2;
+  white-space: nowrap;
+  font-feature-settings: "palt";
+}
+.slot .wtag {
+  position: absolute;
+  bottom: 11.75rem;
+  right: .125rem;
+  z-index: 2;
+  border: 2px solid var(--win);
+}
+/* 境目の外: 赤地に白。頭の ● と字で、色に頼らない */
+.wtag.is-out { background: var(--hot); color: var(--win); }
+/* 未読の印: 右上の角に琥珀の丸と墨の輪 */
+.is-new { position: relative; }
+.slot .wtag.is-new { position: absolute; }
+.is-new::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--amber);
+}
+/* 取り出し口は行の角に1つだけ。行の中の札には重ねて付けない */
+.tray-row.is-new .wtag.is-new::after { content: none; }
+
+/* 値札 */
+.tag {
+  position: absolute;
+  bottom: 4.625rem;
+  left: calc(50% - 2.125rem);
+  width: 4.25rem;
+  height: 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--win);
+  font-family: var(--f-num);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.tag-u { margin-left: 1px; font-family: var(--f-body); font-weight: 700; font-size: var(--fs-12); align-self: flex-start; margin-top: 2px; }
+.tag-x { font-family: var(--f-body); font-weight: 700; font-size: var(--fs-16); }
+
+/* 札 */
+.lab {
+  position: absolute;
+  bottom: 3rem;
+  left: 2px;
+  right: 2px;
+  height: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c);
+  color: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-12);
+  line-height: 1;
+  white-space: nowrap;
+  font-feature-settings: "palt";
+}
+.out .lab { background: var(--hot); }
+/* 値の無い値札は点線の枠（白黒でも、赤と青の札が同じ灰色になっても、値のある缶と形で分かる） */
+.out .tag { border-style: dashed; }
+
+/* ボタンのランプ: 選んだ缶だけ琥珀に灯る */
+.btn {
+  position: absolute;
+  bottom: 1.0625rem;
+  left: calc(50% - 1.125rem);
+  width: 2.25rem;
+  height: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: .5rem;
+  background: var(--win);
+}
+.slot:hover .btn { border-width: 3px; }
+.slot[aria-current="true"] .btn { background: var(--amber); }
+.slot[aria-current="true"] .tag { background: var(--ink); color: var(--amber); }
+
+/* 表 */
+.tbl {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: min(var(--shelf-h, calc(var(--rows, 3) * var(--row-h))), 75vh);
+  overflow: auto;
+  border: 2px solid var(--ink);
+  background: var(--win);
+}
+.grid { width: 100%; min-width: calc(37em + 112px); table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.grid .c-name { width: 10em; }
+.grid .c-alt { width: 6em; }
+.grid .c-temp { width: 8em; }
+.grid .c-snow { width: 6em; }
+.grid .c-watch { width: 7em; }
+.grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  background: var(--ink);
+  color: var(--page);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  text-align: left;
+  white-space: nowrap;
+}
+.grid thead th[aria-sort] { background: var(--page); color: var(--ink); }
+.sort-b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: inherit;
+  line-height: 1.2;
+  white-space: normal;
+  cursor: pointer;
+}
+.sort-t { min-width: 0; }
+.num .sort-b { justify-content: flex-end; }
+.sort-b:focus-visible { outline: 3px solid var(--page); outline-offset: -5px; }
+th[aria-sort] .sort-b:focus-visible { outline-color: var(--ink); }
+.si { flex: 0 0 auto; width: .5625rem; height: .75rem; fill: currentColor; }
+.grid tbody th, .grid td {
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(21, 21, 21, .25);
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.grid tbody th { font-family: var(--f-body); font-weight: 700; }
+.grid td.c-pref { white-space: normal; }
+.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
+.grid thead .num { text-align: right; }
+.grid td.c-temp { font-family: var(--f-num); font-weight: 600; font-size: var(--fs-20); line-height: 1.2; }
+.grid td.c-temp .t-x { font-family: var(--f-body); font-size: var(--fs-16); }
+/* 表の気温の左の、段の色の四角 */
+.t-sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border: 1px solid var(--ink);
+  background: var(--t);
+  vertical-align: .1em;
+}
+.t-a, .room-a { display: inline-block; min-width: 1.5rem; min-height: 1.5rem; color: var(--ink); text-underline-offset: 3px; }
+/* 見張りと知らせの名前は、行の余白まで上下 44px を押せる所にする */
+.room-a { position: relative; }
+.room-a::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 22px); height: 44px; }
+/* 行の名前は、セルの余白まで押せる所にする */
+.grid tbody .t-a { display: block; padding: 7px 12px; margin: -7px -12px; }
+/* 行の名前にフォーカスを送る時は、行ごと固定の見出しの下に出す。
+   枠の側に scroll-padding を置くと、見出しのボタンに Tab で来るたびに表が上へ送られるので、行の側に置く */
+.grid tbody .t-a { scroll-margin: calc(2.75rem + 10px) 12px 10px; }
+.t-x { font-weight: 700; }
+.grid tbody tr:not(.sel):hover > * { background: var(--body); }
+.grid tr.sel > * { background: var(--page); }
+.grid tr.sel > th { box-shadow: inset 6px 0 0 var(--ink); }
+/* 棚の横に1件が並ぶ 1024〜1239 と、字を2倍の時: 5つの列を詰め、残りを都道府県に渡す（横に送らずに6列が入る） */
+/* 字の大きさが既定の時だけ。字を大きくした時は表の幅を保ち、表の中で横に送る */
+@media (min-width: 1024px) and (max-width: 1239px) {
+  html:not(.rem-big) .grid { min-width: 0; }
+  html:not(.rem-big) .grid .c-name { width: 6.5em; }
+  html:not(.rem-big) .grid .c-alt, html:not(.rem-big) .grid .c-snow { width: 4.5em; }
+  html:not(.rem-big) .grid .c-temp { width: 6.25em; }
+  html:not(.rem-big) .grid .c-watch { width: 5.5em; }
+  html:not(.rem-big) .grid tbody th, html:not(.rem-big) .grid td { padding: 7px 8px; }
+  html:not(.rem-big) .grid tbody th { white-space: normal; }
+  html:not(.rem-big) .grid tbody .t-a { padding: 7px 8px; margin: -7px -8px; }
+  html:not(.rem-big) .grid .sort-b { padding: 0 8px; }
+  html:not(.rem-big) .grid td.c-pref { font-size: var(--fs-14); line-height: 1.35; }
+}
+/* 字を2倍: 県の列に 6em（5字）を残す。足りない幅は表の中で横に送る */
+html.look-big .grid { min-width: calc(8em + 2 * 4.5em + 6em + 5.5em + 6em); }
+html.look-big .grid .c-name { width: 8em; }
+html.look-big .grid .c-alt, html.look-big .grid .c-snow { width: 4.5em; }
+html.look-big .grid .c-temp { width: 6em; }
+html.look-big .grid .c-watch { width: 5.5em; }
+
+/* 取っている間と取れなかった時 */
+.state {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(27.5rem, calc(100% - 32px));
+  padding: 22px 24px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--win);
+  text-align: center;
+}
+/* 表で見ている時は、当たる所が無い知らせを表の下に置く */
+body[data-view="table"] .glass { flex-direction: column; }
+body[data-view="table"] .state { position: static; transform: none; margin: 12px auto 0; }
+.state-t { font-family: var(--f-round); font-weight: 800; font-size: var(--fs-20); line-height: 1.5; }
+.retry {
+  margin-top: 14px;
+  padding: 0 22px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--page);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  cursor: pointer;
+}
+.retry[aria-disabled="true"] { border-color: var(--mute); background: var(--body); color: var(--mute); cursor: default; }
+
+/* キーの札: 表示窓と同じ黒地に琥珀の字。押せない札なので、マウスは下の缶へ通す */
+.keyhint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: max-content;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--win);
+  color: var(--amber);
+  font-family: var(--f-dot);
+  font-size: var(--fs-16);
+  line-height: 1.5;
+  pointer-events: none;
+}
+.keyhint kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--amber);
+  border-radius: 3px;
+  font: inherit;
+  line-height: 1.3;
+}
+
+/* 段の下: 機械の下の端にそろえる */
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: var(--ctl-h); margin-top: auto; }
+.pg {
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  background: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg { display: inline-flex; align-items: center; justify-content: center; gap: .25em; }
+.pg[aria-disabled="true"] { border-color: var(--mute); background: var(--body); color: var(--mute); cursor: default; }
+.range { margin-left: 6px; font-family: var(--f-round); font-weight: 800; font-size: var(--fs-14); white-space: nowrap; }
+
+/* 凡例: 青の札、7段の見本、赤の札を1本に並べ、見本の境目の下に目盛り */
+/* 見本の1段の幅は --sw。目盛りの位置も --sw から出すので、字を2倍にしても見本と目盛りが一緒に広がる */
+.legend { --sw: 1rem; --lg-gap: 16px; display: flex; align-items: center; gap: var(--lg-gap); min-width: 0; margin-left: auto; font-size: var(--fs-12); font-weight: 700; line-height: 1.2; }
+.lg-fig {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 2px 6px;
+}
+.lg {
+  display: inline-block;
+  padding: 3px 6px;
+  color: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-12);
+  line-height: 1;
+  white-space: nowrap;
+  font-feature-settings: "palt";
+}
+.lg-hot { background: var(--hot); }
+.lg-cold { background: var(--cold); }
+.lg-bar {
+  display: grid;
+  grid-template-columns: repeat(7, var(--sw));
+  gap: 1px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+}
+.lg-t { height: 1rem; background: var(--t); }
+/* 帯の青と赤の分け目（15℃）: 見本に墨の線を入れ、目盛りの 15 を墨地に白で */
+.lg-t.t5 { border-left: 2px solid var(--ink); }
+.lg-ticks { grid-column: 2; grid-row: 2; position: relative; height: 1.2em; font-family: var(--f-num); font-weight: 500; font-variant-numeric: tabular-nums; }
+.lg-ticks > span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.lg-ticks > span:nth-child(1) { left: calc(1 * (var(--sw) + 1px) + .5px); }
+.lg-ticks > span:nth-child(2) { left: calc(2 * (var(--sw) + 1px) + .5px); }
+.lg-ticks > span:nth-child(3) { left: calc(3 * (var(--sw) + 1px) + .5px); }
+.lg-ticks > span:nth-child(4) { left: calc(4 * (var(--sw) + 1px) + .5px); }
+.lg-ticks > span:nth-child(5) { left: calc(5 * (var(--sw) + 1px) + .5px); padding: 0 3px; border-radius: 3px; background: var(--ink); color: var(--win); }
+.lg-ticks > span:nth-child(6) { left: calc(6 * (var(--sw) + 1px) + .5px); }
+.lg-ticks > .lg-u { left: calc(6 * (var(--sw) + 1px) + .5px + .75em); transform: none; }
+/* 積雪の見本は見本の格子の4列目。札との間は凡例の間（--lg-gap）と同じにする（格子の列の間 6px を引く） */
+.lg-snow { grid-column: 4; grid-row: 1 / 3; display: flex; align-items: flex-end; gap: 4px; margin-left: calc(var(--lg-gap) - 6px); white-space: nowrap; }
+/* 凡例の帽子: 小さな缶の頭に .s2 と同じ形 */
+.lg-cap {
+  position: relative;
+  display: inline-block;
+  width: 1.25rem;
+  height: .75rem;
+  margin: 6px 4px 0 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--ink);
+}
+.lg-cap::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -3px;
+  right: -3px;
+  height: 11px;
+  border: 2px solid var(--ink);
+  border-radius: 6px 6px 3px 3px;
+  background: var(--win);
+}
+
+/* 検定の札: 二重の輪の丸い印 */
+.seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  outline: 1px solid var(--ink);
+  outline-offset: -5px;
+  background: var(--win);
+  gap: 2px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.seal:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.seal[aria-expanded="true"] { background: var(--ink); color: var(--page); outline-color: var(--page); }
+.seal[aria-expanded="true"]:focus-visible { outline-color: var(--ink); }
+.seal-k { font-family: var(--f-round); font-weight: 800; font-size: var(--fs-12); }
+.seal-v { font-weight: 700; font-size: var(--fs-12); white-space: nowrap; }
+
+/* 検定の札を開いた所: 下の段のすぐ上に浮かせる（影なし） */
+.seal-box {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--ctl-h) + 12px);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  width: min(44rem, 100%);
+  padding: 12px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--win);
+}
+.seal-dl { display: flex; flex-direction: column; gap: 2px; }
+.seal-dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; line-height: 1.5; }
+.seal-dl dt { min-width: 11em; font-size: var(--fs-14); }
+.seal-dl dd { font-size: var(--fs-14); font-weight: 700; }
+.seal-sw { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.look {
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  background: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.look[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.look[aria-pressed="true"]::before { content: "✓"; content: "✓" / ""; margin-right: 4px; }
+
+/* 右の列: 表示窓と1件。余った高さは過去24時間の線に回す */
+.panel { grid-area: panel; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.back { display: none; }
+
+.lcd {
+  order: -1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 8.25rem;
+  padding: 12px 20px 10px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--amber);
+  font-family: var(--f-dot);
+}
+.lcd-k { font-size: var(--fs-16); line-height: 1.2; color: var(--body); }
+.lcd-v { font-size: var(--fs-96); line-height: .95; text-align: right; white-space: nowrap; }
+.lcd-v > span:not(.vh) { display: inline-block; }
+.lcd-u { margin-left: 4px; font-size: var(--fs-36); }
+.lcd-w { font-size: 4.5rem; }
+
+/* 名前の札: 名前と「リンクをコピー」を1行に並べる。入らない名前は、横に並べる幅では app.js が字を詰め、狭い幅ではボタンを下へ送る */
+.d-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 8px;
+  margin-bottom: -12px;
+  padding: 14px 18px 6px;
+  border: 2px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--body);
+}
+.d-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-36);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.d-name:focus-visible { outline-offset: 2px; }
+.panel.idle .d-head { padding-top: 18px; }
+.panel.idle .d-name { font-size: var(--fs-20); }
+
+.info {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 2px 18px 14px;
+  border: 2px solid var(--ink);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--body);
+}
+.d-hint { margin-top: 6px; font-size: var(--fs-14); line-height: 1.7; }
+/* 選ぶ前: 線の出る所に、値の無い破線の枠だけを置く（取り出し口の空の枠と同じ破線） */
+.d-ghost { display: none; }
+.panel.idle .d-ghost { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 5rem; margin-top: 12px; }
+.d-ghost-box { flex: 1 1 auto; min-height: 3rem; margin-top: 4px; border: 2px dashed var(--ink); border-radius: 6px; }
+.d-body { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.d-id { min-width: 0; }
+.copy {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  background: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-14);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.d-yomi { font-size: var(--fs-14); letter-spacing: .08em; line-height: 1.5; }
+.d-where { margin-top: 2px; font-size: var(--fs-16); font-weight: 700; }
+/* 絞り込みの外の観測所を開いた時 */
+.d-out { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: var(--fs-14); font-weight: 700; line-height: 1.5; }
+.d-out-t { word-break: auto-phrase; text-wrap: pretty; }
+.d-clear {
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  background: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-14);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* リンクをコピーできなかった時に出す欄。名前の札の次の行に出す（横に並べる幅では下の @media で名前の上に重ねる） */
+.copy-url {
+  display: block;
+  order: 3;
+  flex: 1 1 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--win);
+  font-family: var(--f-body);
+  font-size: var(--fs-14);
+}
+.d-day { margin-top: 6px; }
+.d-day > div { display: flex; align-items: baseline; gap: 10px; line-height: 1.45; }
+.d-day dt { font-size: var(--fs-14); }
+.d-day dd { font-size: var(--fs-16); font-weight: 700; }
+.d-day .tm { margin-left: 6px; font-size: var(--fs-14); font-weight: 500; }
+.d-line { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; margin-top: 8px; }
+.d-cap { font-size: var(--fs-14); font-weight: 700; line-height: 1.4; }
+.d-chart { position: relative; flex: 1 1 0; width: 100%; min-height: 5rem; margin-top: 4px; }
+.d-chart svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.d-chart .ax { fill: var(--ink); font-family: var(--f-body); font-weight: 700; font-size: .75rem; }
+.d-chart .msg {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border: 2px dashed var(--ink);
+  background: var(--win);
+  font-size: var(--fs-14);
+  font-weight: 700;
+}
+
+/* 見張る */
+.wbox { display: flex; flex-direction: column; gap: 8px; }
+.panel.idle .wbox { margin-top: auto; }
+.watch {
+  min-height: 3.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--page);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-20);
+  letter-spacing: .12em;
+  cursor: pointer;
+}
+.watch[aria-disabled="true"] { border: 2px dashed var(--ink); background: var(--body); color: var(--mute); cursor: default; }
+/* 見張っている時: 「外す」を右上に置き、境目と向きのボタンを1行に並べる（Tab の順は HTML のまま） */
+.wctl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--body);
+}
+.w-say { grid-column: 1 / 3; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; line-height: 1.4; }
+.w-say .wtag { font-size: var(--fs-14); }
+.w-txt { font-family: var(--f-round); font-weight: 800; font-size: var(--fs-16); }
+.w-now {
+  padding: 1px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--win);
+  font-size: var(--fs-14);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.w-now.is-out { background: var(--hot); color: var(--win); }
+.w-row { display: contents; }
+.w-grp { grid-row: 2; grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 6px; }
+.w-grp + .w-grp { grid-column: 2 / 4; }
+.w-b {
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  background: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-14);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.w-b[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.w-b[aria-pressed="true"]::before { content: "✓"; content: "✓" / ""; margin-right: 4px; }
+.w-b[aria-disabled="true"] { border-color: var(--mute); background: var(--body); color: var(--mute); cursor: default; }
+.w-off { grid-row: 1; grid-column: 3; align-self: start; }
+
+/* 外した後の「元に戻す」 */
+.undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 3.5rem;
+  padding: 6px 8px 6px 20px;
+  border: 2px solid var(--ink);
+  border-radius: 28px;
+  background: var(--body);
+  font-family: var(--f-round);
+  font-weight: 800;
+}
+.undo-b {
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--page);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 取り出し口: 右の列の下。いつも3行で、見張りは寝かせた缶の行 */
+.tray {
+  grid-area: tray;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 12px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--body);
+}
+.tray-top { display: flex; align-items: center; gap: 10px; min-height: 1.75rem; }
+.tray-h { font-family: var(--f-round); font-weight: 800; font-size: var(--fs-16); line-height: 1.2; }
+.tray-c { font-size: var(--fs-14); font-weight: 700; }
+.tray-all {
+  margin-left: auto;
+  padding: 4px 2px;
+  color: var(--ink);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-14);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tray-in {
+  flex: 0 0 auto;
+  height: calc(3 * 2.75rem + 8px);
+  margin-top: 4px;
+  padding: 2px 4px;
+  border: 2px solid var(--ink);
+  border-top-width: 6px;
+  border-radius: 6px;
+  background: var(--win);
+  overflow: visible;
+}
+.tray-ul { display: flex; flex-direction: column; gap: 4px; }
+.tray-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 2.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--win);
+  border-bottom: 2px solid var(--ink);
+}
+.tray-empty, .tray-ghost, .tray-row[aria-hidden="true"] { border-style: dashed; background: transparent; }
+.tray-empty { padding: 0 12px; font-size: var(--fs-14); font-weight: 700; }
+.tray-li { display: flex; align-items: center; }
+.tray-a {
+  display: flex;
+  flex: 1 1 auto;
+  align-self: stretch;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-right: 10px;
+  border-radius: 4px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.tray-a:focus-visible { outline-offset: 0; }
+/* 缶の蓋: 墨の縁と、気温の段の色 */
+.tray-cap {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 1.25rem;
+  border-right: 2px solid var(--ink);
+  border-radius: 4px 0 0 4px;
+  background: linear-gradient(to right, var(--ink) 0 6px, var(--t) 6px 100%);
+}
+.tray-n {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--f-round);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tray-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tray-a .wtag { flex: 0 0 auto; }
+/* 境目の外の行: 赤は胴の気温の色なので使わず、知らせの黒い窓と同じ墨地に琥珀の字 */
+.tray-row.is-out { background: var(--ink); color: var(--amber); }
+.tray-row.is-out .wtag { background: var(--amber); color: var(--ink); }
+.tray-row.is-out .tray-n { color: var(--amber); }
+.tray-row.is-out .tray-a:focus-visible { outline-color: var(--amber); }
+@media (prefers-reduced-motion: no-preference) {
+  .tray-row.is-in { animation: tray-in 200ms ease-out; }
+}
+@keyframes tray-in {
+  from { transform: translateY(-.5rem); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* 見張りの画面: 機械と同じ格子。左が見張り、右が知らせ */
+.room {
+  display: grid;
+  grid-template-columns: minmax(0, 90rem) minmax(0, 23.5rem);
+  justify-content: center;
+  align-items: start;
+  align-content: start;
+  gap: 16px 24px;
+  padding: 16px 40px 32px;
+}
+.room-h:focus-visible { outline-offset: 4px; }
+.room-h { grid-column: 1 / -1; font-family: var(--f-round); font-weight: 800; font-size: var(--fs-28); line-height: 1.25; overflow-wrap: anywhere; }
+.room-sec {
+  min-width: 0;
+  padding: 14px 18px 18px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--body);
+}
+.room-sh { font-family: var(--f-round); font-weight: 800; font-size: var(--fs-20); line-height: 1.3; }
+/* 行の中の読み上げ用の字（.vh）は一覧の中に置く。一覧の中を送る時に、一覧の外へ抜けて画面の高さを押し広げない */
+.room-list {
+  position: relative;
+  margin-top: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--win);
+}
+.room-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(21, 21, 21, .25);
+  font-weight: 700;
+}
+.room-row:last-child { border-bottom: 0; }
+.room-empty { font-weight: 700; }
+/* 見張りが無い時: 見張りの行と同じ大きさの行を3つ置き、棚の1本の所に破線の缶（値の無い缶と同じ枠） */
+.rw-ghost {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  min-height: calc(9.5rem + 24px);
+  padding: 12px 14px;
+}
+.rw-can-x::before {
+  content: "";
+  position: absolute;
+  top: .625rem;
+  left: calc(50% - 2rem);
+  width: 4rem;
+  height: 7rem;
+  border: 2px dashed var(--ink);
+  border-radius: 6px;
+}
+.rw-empty-t { font-weight: 700; line-height: 1.6; }
+
+/* 見張りの行: 左に棚の1本、右に名前と値と操作 */
+.rw {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 16px;
+  min-height: calc(9.5rem + 24px);
+  padding: 12px 14px;
+}
+.rw-can {
+  position: relative;
+  display: block;
+  width: 5rem;
+  height: 9.5rem;
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  background: linear-gradient(to top, var(--ink) 0 .125rem, var(--body) .125rem .625rem, var(--ink) .625rem .75rem, var(--win) .75rem 100%);
+}
+.rw-can .can { top: .625rem; bottom: auto; }
+.rw-can .tag { top: 7rem; bottom: auto; }
+.rw-can .wtag { top: .25rem; bottom: auto; right: .125rem; position: absolute; z-index: 1; border: 2px solid var(--win); }
+.rw-can .lab, .rw-can .btn { display: none; }
+.rw-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.r-name { font-family: var(--f-round); font-weight: 800; font-size: var(--fs-20); line-height: 1.3; }
+.r-pref { font-size: var(--fs-14); font-weight: 700; }
+.rw-say { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
+.r-now, .r-th { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.r-k { margin-right: 8px; font-size: var(--fs-14); font-weight: 500; }
+.rw-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rw-ctl .w-grp { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 6.5em;
+  min-height: 1.75rem;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--win);
+  font-size: var(--fs-14);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge.is-out { background: var(--hot); color: var(--win); }
+.badge-none { border-color: transparent; background: transparent; }
+.r-off, .r-undo .undo-b { margin-left: auto; }
+.r-off {
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  background: var(--win);
+  font-family: var(--f-round);
+  font-weight: 800;
+  font-size: var(--fs-14);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.r-undo { display: flex; align-items: center; background: var(--body); }
+
+/* 知らせ: 黒い表示窓に琥珀の字 */
+.lcd-list {
+  min-height: 7.5rem;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--amber);
+  font-family: var(--f-dot);
+}
+.lcd-list .room-row { border-bottom: 1px solid var(--amber); font-weight: 400; }
+.lcd-list .room-row:last-child { border-bottom: 0; }
+.lcd-list a { color: var(--amber); text-decoration: underline; text-underline-offset: 3px; }
+.lcd-list :focus-visible { outline-color: var(--amber); }
+.ra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.a-t { grid-column: 1 / -1; color: var(--body); font-size: var(--fs-14); }
+.a-n { min-width: 0; font-size: var(--fs-20); overflow-wrap: anywhere; }
+.a-v { font-size: var(--fs-20); text-align: right; white-space: nowrap; }
+.a-x { grid-column: 1 / -1; }
+/* 知らせの未読の印はカードの右上の内側に置く（一覧の枠で欠けず、一覧を横にはみ出さない） */
+.lcd-list .ra.is-new::after { top: 6px; right: 6px; }
+
+/* 下の帯: 喋る自販機の字幕 */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 3.5rem;
+  padding: 0 40px;
+  background: var(--ink);
+  color: var(--body);
+}
+.spk { flex: 0 0 auto; }
+.caption {
+  flex: 1 1 20rem;
+  min-width: 0;
+  color: var(--amber);
+  font-family: var(--f-dot);
+  font-size: var(--fs-20);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  /* 観測所の名前や語の途中で折らず（富士／山）、最後の行に「ん。」だけを落とさない */
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.src { flex: 0 1 auto; max-width: 50%; font-size: var(--fs-12); line-height: 1.3; }
+/* 出典は3行。行の切れ目は文の切れ目に置き、広い幅では行の中で折らない */
+@media (min-width: 1024px) {
+  html:not(.look-big):not(.rem-big) .src { flex: 0 0 auto; max-width: none; }
+  html:not(.look-big):not(.rem-big) .src p { white-space: nowrap; }
+}
+.src a { color: var(--body); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.foot :focus-visible { outline-color: var(--amber); }
+
+/* 見え方を試すスイッチ（検定の札の中） */
+html.look-mono { filter: grayscale(1); }
+html.look-big { font-size: 200%; }
+html.look-wide body * { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; }
+html.look-wide p { margin-bottom: 2em !important; }
+/* 字の間を広げた時: 1件の欄は中身の高さまで伸ばし、24時間の線に 8rem を残す（取り出し口は下へずれる） */
+@media (min-width: 1024px) {
+  html.look-wide .machine { grid-template-rows: auto auto; }
+  html.look-wide .panel, html.look-wide .info, html.look-wide .d-body, html.look-wide .d-line { min-height: auto; }
+  html.look-wide .d-chart { flex: 0 0 auto; height: 8rem; min-height: 8rem; }
+}
+html.look-big .machine { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "front" "panel" "tray"; }
+/* 字を大きくした時: 凡例の中の積雪の印は、入らなければ見本の下へ折り返す */
+html.rem-big .legend { flex-wrap: wrap; row-gap: 8px; }
+/* 字を大きくした狭い幅: 凡例は青の札、見本と目盛り、赤の札を縦に積み、青は見本の左、赤は右の端にそろえる */
+@media (max-width: 1023px) {
+  html.rem-big .lg-fig { grid-template-columns: auto; grid-template-rows: auto auto auto auto; justify-content: start; }
+  html.rem-big .lg-cold { grid-column: 1; grid-row: 1; justify-self: start; }
+  html.rem-big .lg-bar { grid-column: 1; grid-row: 2; justify-self: start; }
+  html.rem-big .lg-ticks { grid-column: 1; grid-row: 3; }
+  html.rem-big .lg-hot { grid-column: 1; grid-row: 4; justify-self: end; }
+  html.rem-big .lg-snow { grid-column: 1; grid-row: 5; margin-left: 0; }
+}
+
+/* 横に並べる幅: 字幕は2行まで。長い時も帯を伸ばさない。高さは行の高さ（lh）で数え、字の間隔を広げた時も2行は欠けない。
+   ドットの字は字の箱が行より上下に約 .1em 大きい。下に出る分を下の余白で受け、同じだけ上へ寄せて帯の高さと画面の高さを変えない */
+@media (min-width: 1024px) {
+  .caption { max-height: calc(2lh + .125em); padding-bottom: .125em; margin-top: -.125em; overflow: hidden; }
+}
+/* 1024〜1239 は出典の3行を置くと字幕の幅が 480px ほどしかない。字幕はドットの字の元の大きさ 16px にして、
+   いつもの文（22時10分の値です。916か所を寒い順に並べました。）を1行に、長い文も2行で帯の中に収める */
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .caption { font-size: var(--fs-16); }
+}
+/* 詰めた帯（3rem）では、字幕の2行を帯の高さの中に置く（上へはみ出さない） */
+@media (min-width: 1240px) {
+  html[data-fit="tight"] .caption { line-height: 1.125; margin-top: 0; }
+}
+
+/* 広い画面: 右の列を広げて、線と見張りに幅を回す */
+@media (min-width: 1760px) {
+  .machine, .room { grid-template-columns: minmax(0, 90rem) minmax(0, 27.5rem); }
+}
+
+/* 幅 1024〜1365: 上の帯に入り切りを足した分、題名と一行の説明を2段にする。
+   左右の余白は 24px、一覧と右の列の間は 16px にして、一覧の上と下の段に幅を回す */
+@media (min-width: 1024px) and (max-width: 1365px) {
+  .top { gap: 8px 20px; padding: 0 24px; }
+  .machine, .room { column-gap: 16px; padding-left: 24px; padding-right: 24px; }
+  .foot { padding: 0 24px; }
+  .brand { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .title { font-size: var(--fs-28); }
+  .tagline { font-size: var(--fs-12); line-height: 1.3; }
+  .clock { gap: 12px; }
+  .src { max-width: 45%; }
+  /* 下の段を1行に収める: 前と次は印だけの丸いボタンにし、名前（前の36本）は読み上げに残す */
+  .pager { column-gap: 8px; }
+  .pg { width: var(--ctl-h); padding: 0; }
+  .pg-t { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .range { margin-left: 0; }
+  .legend { --lg-gap: 8px; }
+}
+
+/* 上の段: 横に並べる幅では、札は右に寄せて1行で並べる（押しても段の高さを変えない） */
+@media (min-width: 1024px) {
+  .chips { margin-left: auto; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .chips { flex-wrap: nowrap; }
+}
+
+/* 幅 1024〜1239: 上の段はいつも2行。1行目に見出しと見方と探す欄、2行目に札。どの札を押しても高さは同じ */
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .bar { row-gap: 0; min-height: calc(2 * var(--ctl-h) + 8px); }
+  .bar::after { content: ""; flex: 0 0 100%; height: 0; }
+  .chips { order: 1; margin-top: 8px; margin-left: 0; gap: 6px; }
+  .find-w { flex: 1 1 10rem; max-width: 22rem; }
+  .find { width: 100%; }
+  .chip { --px: 8px; }
+}
+/* 幅 1240〜1365: 上の段は1行。数は下の段の範囲（／916本）にも出ているので見出しの横からは外し（読み上げには残す）、
+   札と間を詰め、探す欄の幅で合わせる */
+@media (min-width: 1240px) and (max-width: 1365px) {
+  html:not(.look-big):not(.look-wide):not(.rem-big) .bar { flex-wrap: nowrap; }
+  .bar { column-gap: 4px; }
+  .shelf-n { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .chips { gap: 4px; }
+  .chip { --px: 6px; }
+  .find-w { flex: 0 10000 16rem; min-width: 8.75rem; }
+  .find { width: 100%; }
+}
+@media (min-width: 1024px) and (max-width: 1365px) {
+  .seg-b { padding: 0 12px; }
+}
+
+/* 幅 1366 から: 上の段は1行。探す欄の幅で詰め、札の並びは動かさない */
+@media (min-width: 1366px) {
+  html:not(.look-big):not(.look-wide):not(.rem-big) .bar { flex-wrap: nowrap; }
+  /* 入り切らない時は探す欄から先に縮め、それでも足りない長い並びの名前だけ札の中で … にする */
+  .find-w { flex: 0 10000 16rem; min-width: 10.5rem; }
+  .find { width: 100%; }
+}
+@media (min-width: 1366px) and (max-width: 1599px) {
+  .bar { column-gap: 8px; }
+  .chips { gap: 6px; }
+  .chip { --px: 8px; }
+}
+/* 欄を詰めた幅でも「名前や都道府県で探す」が欠けないよう、空の時の字だけ一回り小さくする */
+@media (min-width: 1024px) and (max-width: 1599px) {
+  .find { padding: 0 14px; text-overflow: ellipsis; }
+  .find::placeholder { font-size: var(--fs-14); }
+}
+/* 1366〜1439 は1行に入る幅がいちばん狭い。札と間を詰め、探す欄の空の時の字をもう一回り小さくする */
+@media (min-width: 1366px) and (max-width: 1439px) {
+  .bar { column-gap: 6px; }
+  .chips { gap: 4px; }
+  .chip { --px: 6px; }
+  .seg-b { padding: 0 12px; }
+  .find-w { min-width: 8.75rem; }
+  .find { padding: 0 10px; }
+  .find::placeholder { font-size: var(--fs-12); }
+}
+/* 1240〜1365 は上の段を1行にした分、探す欄がいちばん狭い（140px ほど）。空の時の字を 12px にして欠けないようにする */
+@media (min-width: 1240px) and (max-width: 1365px) {
+  .find { padding: 0 8px; }
+  .find::placeholder { font-size: var(--fs-12); }
+}
+
+@media (min-width: 1366px) {
+  .legend { --sw: 1.5rem; }
+}
+/* 表の時は送りの名前（前の100か所）と範囲が長い。1600 より狭い幅では凡例と間を詰め、下の段を缶の時と同じ1行に保つ */
+@media (min-width: 1366px) and (max-width: 1599px) {
+  body[data-view="table"] .pager { column-gap: 8px; }
+  body[data-view="table"] .pg { padding: 0 12px; }
+  body[data-view="table"] .legend { --sw: 1.25rem; --lg-gap: 8px; }
+}
+@media (min-width: 1366px) and (max-width: 1439px) {
+  .pager { column-gap: 8px; }
+  body[data-view="table"] .pg { padding: 0 10px; }
+  body[data-view="table"] .legend { --sw: 1rem; }
+}
+/* 1366〜1439 は前と次に名前（前の36本）を出す分、3桁の範囲（463〜498本目／916本）で1行に入らない。
+   範囲は 1024〜1279 と同じく数だけ見せ（単位は読み上げに残す）、どのページでも下の段を1行に保つ */
+@media (min-width: 1366px) and (max-width: 1439px) {
+  html:not(.look-big):not(.look-wide):not(.rem-big) .rg-u { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* 横に並べる幅で、窓の高さが足りない時: 上下の帯と機械の上下の余白を詰める（段の数は app.js が窓の高さから決める）。
+   高い窓でも、詰めると段が1つ増える時は app.js が data-fit を付ける */
+@media (min-width: 1024px) {
+  html[data-fit="tight"] .top { min-height: 3.75rem; }
+  html[data-fit="tight"] .foot { min-height: 3rem; }
+  html[data-fit="tight"] .machine { padding-top: 8px; padding-bottom: 8px; }
+  html[data-fit="tight"] .front { gap: 10px; }
+  html[data-fit="tight"] .seal-box { bottom: calc(var(--ctl-h) + 10px); }
+}
+
+/* 横に並べる幅: 機械の高さは一覧の側（窓の高さと段の数）で決め、右の列は中身の高さで機械を伸ばさない。
+   1件を開いた・見張る・絞り込みの外の断りで右の列が伸びても、下の黒い帯を画面の外へ押し出さず、棚の段の数も替えない。
+   伸びた分はまず過去24時間の線がふだんの下限まで縮めて受け、それでも入らない時は app.js の fitInfo が段ごとに減らす（data-sq）。
+   窓の高さが 640 以上では1件の欄の中は送らない。640 未満で段を全部足しても入らない時だけ、線を下限のまま残して欄の中を送る */
+@media (min-width: 1024px) {
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel { height: 0; min-height: 100%; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .info { overflow: auto; }
+  /* 絞り込みの外の断りは1行: 条件は上の段の札と探す欄に出ているので読み上げにだけ残し、外すボタンは字のボタンにする */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-out { flex-wrap: nowrap; gap: 0 8px; margin-top: 4px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-out-c { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-clear {
+    flex: 0 0 auto;
+    min-height: 1.5rem;
+    margin-left: auto;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    line-height: 1.5rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* 字のボタンでも押せる所は 44px の高さに広げる（知らせの観測所の名前と同じ作り） */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-clear { position: relative; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-clear::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 22px); height: 44px; }
+  /* 1件の欄だけが縮む。表示窓・名前の札・見張る・取り出し口は縮めない */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel > :not(.info) { flex-shrink: 0; }
+  /* 見張りの画面も窓の高さに収める。見張りと知らせが入らない時は、それぞれの一覧の中を送る */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .room { height: 0; min-height: 100%; grid-template-rows: auto minmax(0, 1fr); }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .room-sec { display: flex; flex-direction: column; max-height: 100%; min-height: 0; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .room-list { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .room-list:has(.rw-ghost) { overflow: hidden; }
+  /* 線の枠のふだんの下限は 4.5rem。1件の欄が伸びた時は、まず線がここまで縮んで受ける */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-chart { min-height: 4.5rem; }
+  /* 入らない時も線と行は潰さない（欄の中身の高さの下限は、線の枠の下限を足した高さ） */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-body, html:not(.look-big):not(.look-wide):not(.rem-big) .d-line { min-height: auto; }
+  /* 線がふだんの下限まで縮んでも入らない時に fitInfo が足す段。線の枠の高さ → よみ → 線の見出し → 最低・最高と積雪の並べ方 → 行の間の順に減らす
+     （見せる字を減らしても読み上げには残す。高さが減らない段は足さない）。見張りの今の状態の行と表示窓の温度は減らさない */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="yomi"] .d-yomi, html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="cap"] .d-cap, html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="place"] .d-today {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  /* 並べ方: 「きょうの」を読み上げにだけ残し、最低・最高・積雪を入るだけ1行に並べる */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="place"] .d-day { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+  /* 「きょうの」を隠しても、最低と最高がきょうの値だと分かるよう、行の頭に「きょう」を1つだけ見せる（読み上げは dt の「きょうの」） */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="place"] .d-day::before { content: "きょう"; content: "きょう" / ""; flex: 0 0 auto; font-size: var(--fs-14); font-weight: 700; line-height: 1.45; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="place"] .d-day > div { flex: 0 1 auto; gap: 6px; }
+  /* 字の読み込みの途中で幅が数 px 揺れても、最低と最高の1行が折れたり戻ったりしないよう、項目の中の間を詰めて余白を残す */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="place"] .d-day .tm { margin-left: 4px; }
+  /* 最初の段: 線の枠を 3.5rem まで縮める（描く高さの下限も app.js の chartH で同じ 56px） */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="chart"] .d-chart { min-height: 3.5rem; }
+  /* 最後の段: 行の間と欄の下の余白を詰める（数 px の余りで欄に送りの棒が出ないように） */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="tight"] .info { padding-bottom: 4px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="tight"] .d-out { margin-top: 2px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="tight"] .d-day { margin-top: 2px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="tight"] .d-line { margin-top: 0; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .panel[data-sq~="tight"] .d-chart { margin-top: 2px; }
+  /* リンクをコピーできなかった時の欄は、名前の札の行に重ねて「リンクをコピー」の左に出す（下の行を押し下げず、fitInfo の段も替えない。位置と大きさは app.js の placeCopyUrl） */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-head { position: relative; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .copy-url { position: absolute; z-index: 1; min-height: 0; }
+  /* 見張りの箱の文はいつも2行: 1行目に境目と向きの文、2行目に札と今の状態。境目が2桁になっても3行に折れず、箱の高さが替わらない */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .w-txt { order: -1; flex: 1 1 100%; }
+  /* 棚が1段しか入らない低い窓: 段は使える高さ（--shelf-h）いっぱい。缶・値札・ボタンと段の帯は 15.5rem の段と同じ割合のまま --can-k 倍に描き、
+     段の下に中身の無い板も、缶の上に空いた帯も作らない（列の数は app.js が大きくした缶の幅で数える） */
+  html[data-rows="1"]:not(.look-big) .shelf {
+    min-height: max(var(--row-h), var(--shelf-h, 0px));
+    background-image: linear-gradient(to top,
+      var(--ink) 0 calc(.125rem * var(--can-k, 1)),
+      var(--body) calc(.125rem * var(--can-k, 1)) calc(4.5rem * var(--can-k, 1)),
+      var(--ink) calc(4.5rem * var(--can-k, 1)) calc(4.625rem * var(--can-k, 1)),
+      var(--win) calc(4.625rem * var(--can-k, 1)) 100%);
+  }
+  html[data-rows="1"]:not(.look-big) .shelf > li > .slot { zoom: var(--can-k, 1); }
+}
+
+/* 下の段: 幅 1024〜1279 も1行。範囲は「1〜36／916」と数だけ見せ（単位は読み上げに残す）、凡例の積雪は赤の札の下に置く */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html:not(.look-big):not(.look-wide):not(.rem-big) .rg-u { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  html:not(.rem-big) .lg-snow { grid-column: 3; grid-row: 2; justify-self: end; margin-left: 0; }
+}
+
+/* 横に並べる幅で、窓の高さが 860 以下: 1件の中を詰めて、2段の棚の高さに収める */
+@media (min-width: 1024px) and (max-height: 960px) {
+  .lcd {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0 12px;
+    min-height: 0;
+    padding: 8px 18px 6px;
+  }
+  .lcd-k { align-self: flex-start; }
+  .lcd-v { margin-left: auto; font-size: 4.5rem; }
+  .lcd-u { font-size: var(--fs-28); }
+  .lcd-w { font-size: 3.5rem; }
+  .d-head { margin-bottom: -12px; padding: 10px 16px 4px; }
+  .panel.idle .d-head { padding-top: 12px; }
+  .d-name { font-size: var(--fs-28); }
+  .copy { margin-top: 0; }
+  .info { padding: 2px 16px 10px; }
+  .d-day > div { line-height: 1.35; }
+  .d-line { margin-top: 6px; }
+  .d-chart { min-height: 4.5rem; }
+  .wctl { gap: 6px 8px; padding: 6px 10px; }
+  .w-say { line-height: 1.3; }
+}
+
+@media (min-width: 1024px) and (max-height: 880px) {
+  .machine { row-gap: 6px; }
+  .panel { gap: 6px; }
+  .lcd { padding: 4px 16px 2px; }
+  .lcd-v { font-size: 3.5rem; }
+  .lcd-w { font-size: 2.75rem; }
+  .d-head { margin-bottom: -6px; padding: 8px 16px 4px; }
+  .info { padding: 2px 16px 8px; }
+  .d-yomi, .d-where { line-height: 1.35; }
+  .d-day { margin-top: 4px; }
+  .d-day > div { line-height: 1.3; }
+  .d-line { margin-top: 4px; }
+  .d-cap { line-height: 1.3; }
+  .watch { min-height: 3rem; }
+  .undo { min-height: 3rem; }
+  .tray { padding: 2px 10px 6px; }
+  .tray-top { min-height: 1.5rem; }
+  .tray-in { height: calc(3 * 2.25rem + 2 * 4px + 4px + 6px); margin-top: 2px; border-top-width: 4px; }
+  .tray-row { height: 2.25rem; }
+}
+
+/* 窓の高さが 720 以下（ノートで窓の上にタブとアドレス欄がある時）: 1件の中と取り出し口をもう一段詰め、
+   右の列を2段の棚の高さに収める（下の黒い帯を画面の外へ押し出さない） */
+@media (min-width: 1024px) and (max-height: 720px) {
+  /* 機械の上下の余白と一覧の段の間も 2px ずつ詰める（index.html の head の script と同じ値）。
+     1100×700 のような窓で棚を2段に保つため */
+  html[data-fit="tight"] .machine { padding-top: 6px; padding-bottom: 6px; }
+  html[data-fit="tight"] .front { gap: 8px; }
+  html[data-fit="tight"] .seal-box { bottom: calc(var(--ctl-h) + 8px); }
+  .machine { row-gap: 4px; }
+  .panel { gap: 4px; }
+  .lcd { padding-top: 2px; padding-bottom: 0; }
+  .lcd-v { font-size: 2.5rem; }
+  .lcd-w { font-size: 2rem; }
+  .d-line { margin-top: 2px; }
+  .d-chart { min-height: 3.5rem; }
+  .tray-top { min-height: 1.25rem; }
+  .tray-all { padding: 0 2px; }
+}
+
+/* 窓の高さが 880 以下: 読みと所在地を1行に、積雪はきょうの最高の右に置き、過去24時間の線に高さを回す（読む順は HTML のまま） */
+@media (min-width: 1024px) and (max-height: 880px) {
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-id { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-id > .d-out { flex: 1 1 100%; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-where { margin-top: 0; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-day { display: flex; flex-wrap: wrap; column-gap: 20px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-day > div:first-child { flex: 1 1 100%; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .room { row-gap: 10px; padding-top: 10px; padding-bottom: 12px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .room-sec { padding-top: 10px; padding-bottom: 12px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .room-list { margin-top: 6px; }
+}
+
+/* 窓の高さが 720 以下: 取り出し口の行をもう一段小さくし、見張りの箱の内側の余白とボタンの見た目を詰める */
+@media (min-width: 1024px) and (max-height: 720px) {
+  html:not(.look-big):not(.look-wide):not(.rem-big) .wctl { gap: 4px 8px; padding: 4px 10px 6px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .w-say { line-height: 1.25; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .w-now { padding: 0 8px; }
+  /* リンクをコピー・境目と向き・外すのボタンは見た目を 2.25rem にし、押せる所は 44px の高さのまま残す */
+  html:not(.look-big):not(.look-wide):not(.rem-big) .copy, html:not(.look-big):not(.look-wide):not(.rem-big) .w-b, html:not(.look-big):not(.look-wide):not(.rem-big) .w-off { position: relative; min-height: 2.25rem; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .copy::after, html:not(.look-big):not(.look-wide):not(.rem-big) .w-b::after, html:not(.look-big):not(.look-wide):not(.rem-big) .w-off::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 22px); height: 44px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-head { padding-top: 6px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-out { margin-top: 2px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-day { margin-top: 2px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .d-line { margin-top: 0; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .info { padding-bottom: 6px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .tray { padding-bottom: 4px; }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .tray-in { height: calc(3 * 2rem + 2 * 4px + 4px + 6px); }
+  html:not(.look-big):not(.look-wide):not(.rem-big) .tray-row { height: 2rem; }
+}
+
+/* 幅 1023 以下 */
+@media (max-width: 1023px) {
+  .top { padding: 14px 16px 6px; gap: 10px 16px; }
+  .brand { flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
+  .title { font-size: var(--fs-28); white-space: normal; }
+  .nav { flex-wrap: wrap; height: auto; min-height: var(--ctl-h); margin-left: 0; }
+  .nav-a, .seg-b { min-height: calc(var(--ctl-h) - 8px); }
+  .auto { max-width: 100%; line-height: 1.2; white-space: normal; }
+  .clock { flex-wrap: wrap; gap: 8px 12px; }
+  .when { align-items: flex-start; min-width: 0; text-align: left; white-space: normal; }
+  .machine { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "front" "panel" "tray"; gap: 28px; padding: 10px 16px 28px; }
+  .room { grid-template-columns: minmax(0, 1fr); padding: 10px 16px 28px; }
+  .bar { row-gap: 10px; }
+  .find-w { flex: 1 1 100%; }
+  .find { width: 100%; }
+  .chips { flex-wrap: wrap; }
+  .seg { margin-left: 0; }
+  .shelf { min-height: calc(2 * var(--row-h)); }
+  .tbl { max-height: none; }
+  .pager { row-gap: 10px; margin-top: 0; }
+  /* 字を大きくした狭い幅で、表の「1〜100か所目／916か所」が1行に入らない時は折り返す */
+  .range { margin-left: 0; white-space: normal; }
+  .legend { flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
+  .lg { white-space: normal; }
+  .seal-box { position: static; width: auto; }
+  .lcd-v { font-size: min(var(--fs-96), 22vw); }
+  .lcd-w { font-size: min(4.5rem, 18vw); }
+  .foot { flex-wrap: wrap; padding: 14px 16px; gap: 8px 12px; }
+  .caption { flex-basis: calc(100% - 48px); }
+  .src { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  /* 見張りの行: 横に置くと右の欄が 8rem より狭くなる時（字を2倍にした狭い幅）は、棚の1本の下へ送る */
+  .rw { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+  .rw-can { flex: 0 0 5rem; }
+  .rw-main { flex: 1 1 8rem; }
+  .r-now, .r-th { white-space: normal; }
+  /* 見張りの操作: 入らない時は札の組ごとに次の行へ送る（字を2倍にした時も横にはみ出さない） */
+  .wctl { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  .w-say { flex: 1 1 12rem; min-width: 0; }
+  .w-off { order: 1; }
+  .w-grp { order: 2; }
+  /* 一覧と1件を別の画面にする。URL は同じ ?s= で、選んでいる時が1件の画面。取り出し口は一覧の画面の下に出す */
+  body[data-pane="item"] .front, body[data-pane="item"] .tray { display: none; }
+  body:not([data-pane="item"]) .panel { display: none; }
+  .back {
+    order: -2;
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    padding: 0 18px;
+    border: 2px solid var(--ink);
+    background: var(--win);
+    color: var(--ink);
+    font-family: var(--f-round);
+    font-weight: 800;
+    font-size: var(--fs-16);
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .d-chart { flex: 0 0 auto; height: 7rem; }
+  .tray-in { height: auto; }
+  /* 取り出し口の1行: 入らない時は名前の後ろで折り返す（名前を … で切らない） */
+  .tray-row { height: auto; min-height: var(--ctl-h); }
+  .tray-a { flex-wrap: wrap; row-gap: 2px; min-height: var(--ctl-h); }
+  .tray-n { min-width: auto; overflow: visible; white-space: normal; }
+}
+
+/* 指で押す機械: 文の中の押す所も 44px 以上にする */
+@media (max-width: 1023px), (any-pointer: coarse) {
+  .tray-all { display: inline-flex; align-items: center; min-height: var(--ctl-h); padding: 0 4px; }
+  .t-a, .room-a { display: inline-flex; align-items: center; min-height: var(--ctl-h); }
+  .grid tbody .t-a { display: flex; min-height: var(--ctl-h); }
+}
+
+/* 動きを減らす設定: 取り出し口に行が入る動きも止める */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media (forced-colors: active) {
+  .slot[aria-current="true"] { outline: 3px solid Highlight; outline-offset: -6px; }
+  .slot:focus-visible::before { border-color: CanvasText; }
+  .lab, .lg { border: 1px solid CanvasText; }
+  /* 胴は Canvas にし、段は値札の数字に任せる */
+  .can, .can.t4 { background: Canvas; }
+  .chip[aria-pressed="true"], .chip-sort[data-on="true"], .nav-a[aria-current="page"], .seg-b[aria-pressed="true"], .w-b[aria-pressed="true"], .look[aria-pressed="true"], .seal[aria-expanded="true"] {
+    forced-color-adjust: none;
+    background: SelectedItem;
+    color: SelectedItemText;
+    border-color: SelectedItem;
+  }
+  .watch { border: 2px solid CanvasText; }
+  /* 字の背板は枠の線の上に塗られるので、表示窓の枠は中身より後に描かれる outline で引く */
+  .lcd { outline: 2px solid CanvasText; outline-offset: -2px; }
+  .lcd-k { position: relative; z-index: 1; }
+  .wtag, .nav-n { border: 1px solid CanvasText; }
+  .wtag.is-out, .badge.is-out, .tray-row.is-out, .w-now.is-out { border: 3px double CanvasText; }
+  .is-new::after { border-color: CanvasText; background: Highlight; forced-color-adjust: none; }
+  .grid thead th { border-bottom: 2px solid CanvasText; }
+  .grid tr.sel > * { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .grid tr.sel .t-a { color: HighlightText; }
+  .sw { forced-color-adjust: none; border-color: CanvasText; background: Canvas; }
+  .sw::after { background: CanvasText; }
+  .auto input:checked + .sw { background: Highlight; border-color: Highlight; }
+  .auto input:checked + .sw::after { background: HighlightText; }
+  .auto:has(input:focus-visible) { outline-color: CanvasText; }
+  .keyhint, .keyhint kbd { border-color: CanvasText; }
+  .lcd-list .room-row { border-bottom-color: CanvasText; }
+}
