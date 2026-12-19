@@ -58,15 +58,15 @@
 <header class="top">
   <div class="brand">
     <h1 class="title">いま、何度。</h1>
-    <p class="tagline">気象庁の観測所が10分ごとに測る、全国の気温。</p>
+    <p class="vh">気象庁の観測所が10分ごとに測る、全国の気温。</p>
   </div>
   <nav class="nav" aria-label="画面の切り替え">
     <a class="nav-a" id="nav-obs" href="./" aria-current="page">観測所</a>
-    <a class="nav-a" id="nav-watch" href="?screen=watch"><span class="nav-t">見張り</span></a>
+    <a class="nav-a" id="nav-watch" href="?screen=watch"><span class="nav-t">知らせ</span></a>
   </nav>
   <div class="clock">
     <p class="when"><span id="when">気象庁から時刻を取っています</span><span class="note" id="note" hidden></span></p>
-    <label class="auto"><input type="checkbox" role="switch" id="auto" checked><span class="sw" aria-hidden="true"></span><span class="auto-t">10分ごとに取り直す</span></label>
+    <label class="auto"><input type="checkbox" role="switch" id="auto" checked><span class="sw" aria-hidden="true"></span><span class="auto-t">10分ごとに新しくする</span></label>
   </div>
 </header>
 
@@ -101,7 +101,7 @@
               <th scope="col" class="c-alt num" data-key="alt"><button type="button" class="sort-b" data-key="alt"><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg><span class="sort-t">標高</span></button></th>
               <th scope="col" class="c-temp num" data-key="temp"><button type="button" class="sort-b" data-key="temp"><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg><span class="sort-t">気温</span></button></th>
               <th scope="col" class="c-snow num" data-key="snow"><button type="button" class="sort-b" data-key="snow"><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg><span class="sort-t">積雪</span></button></th>
-              <th scope="col" class="c-watch" data-key="watch"><button type="button" class="sort-b" data-key="watch"><span class="sort-t">見張り</span><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg></button></th>
+              <th scope="col" class="c-watch" data-key="watch"><button type="button" class="sort-b" data-key="watch"><span class="sort-t">知らせ</span><svg class="si" viewBox="0 0 12 16" width="9" height="12" aria-hidden="true" focusable="false"></svg></button></th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -128,11 +128,11 @@
           <span class="lg-snow"><span class="lg-cap"></span>積雪</span>
         </div>
       </div>
-      <button type="button" class="seal" id="seal" aria-expanded="false" aria-controls="seal-box" data-hash="e25b606f0e622f05fcce99c811b06e05a7087b8306aac1c6337059288a46595a"><span class="seal-k">検査</span> <span class="seal-v">済</span></button>
+      <button type="button" class="seal" id="seal" aria-expanded="false" aria-controls="seal-box" data-hash="cdd5cf95bb0439c9ea3d46e5e2b3a274e36f4cde637ed40fbfe998af715f49d2"><span class="seal-k">検査</span> <span class="seal-v">済</span></button>
     </div>
     <div class="seal-box" id="seal-box" hidden>
       <dl class="seal-dl">
-        <div><dt>検査した日</dt><dd data-m="date">2026年12月14日</dd></div>
+        <div><dt>検査した日</dt><dd data-m="date">2026年12月19日</dd></div>
         <div><dt>検査で見つかった違反</dt><dd data-m="errors">0件</dd></div>
         <div><dt>文字と地の色の比（いちばん低い所）</dt><dd data-m="ratio">4.98:1</dd></div>
         <div><dt>キーボードだけで終えた操作</dt><dd data-m="keys">9つのうち9つ（広い画面と狭い画面の両方）</dd></div>
@@ -177,33 +177,33 @@
       </div>
     </div>
     <div class="wbox" id="wbox">
-      <button type="button" class="watch" id="watch-btn" aria-disabled="true">見張る</button>
+      <button type="button" class="watch" id="watch-btn" aria-disabled="true">0℃を下回ったら知らせる</button>
       <div class="wctl" id="wctl" hidden>
         <p class="w-say"><span class="wtag" id="w-tag" aria-hidden="true"></span><span class="w-txt" id="w-txt" tabindex="-1"></span><span class="w-now" id="w-now"></span></p>
         <div class="w-row">
-          <div class="w-grp" role="group" aria-label="境目">
-            <button type="button" class="w-b" id="w-down"><span class="vh">境目を</span>−1℃</button>
-            <button type="button" class="w-b" id="w-up"><span class="vh">境目を</span>+1℃</button>
+          <div class="w-grp" role="group" aria-label="知らせる温度">
+            <button type="button" class="w-b" id="w-down"><span class="vh">知らせる温度を</span>−1℃</button>
+            <button type="button" class="w-b" id="w-up"><span class="vh">知らせる温度を</span>+1℃</button>
           </div>
           <div class="w-grp" role="group" aria-label="向き">
             <button type="button" class="w-b w-dir" data-dir="below" aria-pressed="true">下回ったら</button>
             <button type="button" class="w-b w-dir" data-dir="above" aria-pressed="false">上回ったら</button>
           </div>
-          <button type="button" class="w-b w-off" id="w-off"><span class="vh">見張りを</span>外す</button>
+          <button type="button" class="w-b w-off" id="w-off">知らせない</button>
         </div>
       </div>
-      <p class="undo" id="w-undo" hidden><span class="undo-t">外しました</span><button type="button" class="undo-b" id="w-undo-b">元に戻す</button></p>
+      <p class="undo" id="w-undo" hidden><span class="undo-t">知らせをやめました</span><button type="button" class="undo-b" id="w-undo-b">元に戻す</button></p>
     </div>
   </section>
   <aside class="tray" id="tray" aria-labelledby="tray-h">
     <div class="tray-top">
       <h2 class="tray-h" id="tray-h">取り出し口</h2>
       <p class="tray-c" id="tray-count"></p>
-      <a class="tray-all" id="tray-all" href="?screen=watch">すべて<span class="vh">の見張り</span></a>
+      <a class="tray-all" id="tray-all" href="?screen=watch">すべて<span class="vh">の知らせる観測所</span></a>
     </div>
     <div class="tray-in" id="tray-in">
       <ul class="tray-ul">
-        <li class="tray-row tray-empty">見張ると、ここに出てきます。</li>
+        <li class="tray-row tray-empty"><span class="vh">知らせる観測所は、ここに出てきます。</span></li>
         <li class="tray-row tray-ghost" aria-hidden="true"></li>
         <li class="tray-row tray-ghost" aria-hidden="true"></li>
       </ul>
@@ -212,13 +212,13 @@
 </main>
 
 <main class="room" id="room" aria-labelledby="room-h" hidden>
-  <h2 class="room-h" id="room-h" tabindex="-1">見張り</h2>
+  <h2 class="room-h" id="room-h" tabindex="-1">知らせ</h2>
   <section class="room-sec room-w" aria-labelledby="w-h">
-    <h3 class="room-sh" id="w-h">見張っている観測所</h3>
+    <h3 class="room-sh" id="w-h">知らせる観測所</h3>
     <ul class="room-list" id="w-list"></ul>
   </section>
   <section class="room-sec room-a-sec" aria-labelledby="a-h">
-    <h3 class="room-sh" id="a-h">知らせ</h3>
+    <h3 class="room-sh" id="a-h">届いた知らせ</h3>
     <ol class="room-list lcd-list" id="a-list"></ol>
   </section>
 </main>
@@ -229,7 +229,6 @@
   <div class="src">
     <p>出典：気象庁ホームページ（<a href="https://www.jma.go.jp/bosai/amedas/">https://www.jma.go.jp/bosai/amedas/</a>）</p>
     <p>気象庁「アメダス」の気温と積雪を加工して作成。</p>
-    <p>缶の色と15℃の分け目はこの自販機の決まりで、気象庁の区分ではありません。</p>
   </div>
 </footer>
 </body>

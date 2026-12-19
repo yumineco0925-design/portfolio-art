@@ -22,9 +22,9 @@ const ORDER = {
   pref: ['都道府県の北から順', '都道府県の南から順'],
   alt: ['標高の低い順', '標高の高い順'],
   snow: ['積雪の少ない順', '積雪の多い順'],
-  watch: ['見張りの境目の低い順', '見張りの境目の高い順'],
+  watch: ['知らせる温度の低い順', '知らせる温度の高い順'],
 };
-const NONE = { alt: '標高の分からない', snow: '積雪の値の無い', watch: '見張っていない' };
+const NONE = { alt: '標高の分からない', snow: '積雪の値の無い', watch: '知らせない' };
 // 初めて押した時の向き。標高と積雪は多い方から見たいので下がる向き
 const FIRST_DESC = new Set(['alt', 'snow']);
 
@@ -146,7 +146,7 @@ const CHIP = {
   pref: ['北から順', '南から順'],
   alt: ['標高の低い順', '標高の高い順'],
   snow: ['積雪の少ない順', '積雪の多い順'],
-  watch: ['見張りの境目の低い順', '見張りの境目の高い順'],
+  watch: ['知らせる温度の低い順', '知らせる温度の高い順'],
 };
 
 const kindOf = (s) => (s.st !== 'ok' ? 'out' : s.v >= WARM ? 'hot' : 'cold');
@@ -715,8 +715,8 @@ function syncNav() {
   // まだ見ていない知らせの数。見張りの画面で見たら消える（renderRoom）
   const n = keep.unread().length;
   const html = n > 0
-    ? `<span class="nav-t">見張り</span><span class="nav-n" aria-hidden="true">${n}</span><span class="vh">　新しい知らせ${n}件</span>`
-    : '<span class="nav-t">見張り</span>';
+    ? `<span class="nav-t">知らせ</span><span class="nav-n" aria-hidden="true">${n}</span><span class="vh">　新しい知らせ${n}件</span>`
+    : '<span class="nav-t">知らせ</span>';
   if (el.navWatch.innerHTML !== html) el.navWatch.innerHTML = html;
 }
 
@@ -760,7 +760,7 @@ function syncChips() {
 
 function setTitle() {
   if (V.screen === 'watch' && S.t) {
-    document.title = `見張り｜${SITE}`;
+    document.title = `知らせ｜${SITE}`;
     return;
   }
   const s = V.s && S.byId.get(V.s);
@@ -804,7 +804,7 @@ function listLines() {
 }
 
 // 取り直しの文の候補。詳しい順に並べ、横に並べる幅では字幕の2行に入るいちばん詳しい文を使う（fitLine）。
-// またいだ所は3か所まで名前と境目を言い、4か所からは数と先頭の2つ。入らなければ名前を削り、最後は数だけにする
+// またいだ所は3か所まで名前と知らせる温度を言い、4か所からは数と先頭の2つ。入らなければ名前を削り、最後は数だけにする
 function updateLines(fresh, gone = null) {
   const t = clock(S.t);
   const g = gone ? `${nameOf(gone)}は今回の値にありません。` : '';
@@ -813,17 +813,17 @@ function updateLines(fresh, gone = null) {
   const hits = (fresh || []).filter((a) => !ids.has(a.id) && ids.add(a.id));
   if (!n || !hits.length) return g ? [`${t}の値になりました。${g}`, `${t}の値。${g}`] : [`${t}の値になりました。`];
   const k = hits.length;
-  const cnt = `見張り${k}か所が境目をまたぎました。`;
+  const cnt = `${k}か所が知らせる温度をまたぎました。`;
   const out = [];
   if (k <= 3) {
     const said = hits.map((a) => `${nameOf(a.id)}が${sayTh(a.th)}を${a.dir === 'below' ? '下回りました' : '上回りました'}`);
-    out.push(`${t}の値になりました。${g}見張り${n}か所のうち、${said.join('、')}。`);
-    out.push(`${t}の値になりました。${g}見張りの${hits.map((a) => nameOf(a.id)).join('、')}が境目をまたぎました。`);
+    out.push(`${t}の値になりました。${g}知らせる観測所${n}か所のうち、${said.join('、')}。`);
+    out.push(`${t}の値になりました。${g}${hits.map((a) => nameOf(a.id)).join('、')}が知らせる温度をまたぎました。`);
   } else {
     const head = hits.slice(0, 2).map((a) => nameOf(a.id)).join('、');
-    out.push(`${t}の値になりました。${g}見張り${n}か所のうち${k}か所が境目をまたぎました（${head}ほか）。見張りの画面に並べました。`);
+    out.push(`${t}の値になりました。${g}知らせる観測所${n}か所のうち${k}か所が知らせる温度をまたぎました（${head}ほか）。知らせの画面に並べました。`);
   }
-  out.push(`${t}の値になりました。${g}${cnt}見張りの画面に並べました。`);
+  out.push(`${t}の値になりました。${g}${cnt}知らせの画面に並べました。`);
   out.push(`${t}、${gone ? `${nameOf(gone)}は値にありません。` : ''}${cnt}`);
   return out;
 }
@@ -874,7 +874,7 @@ function slotHTML(s, w) {
 
 // 読み上げの名前は「名前　都道府県　気温　積雪　見張り」の順。見張っていない缶も「見張りなし」と言う
 const ariaName = (s, w) => `${s.name}　${s.pref}　${sayTemp(s)}${capOf(s) ? `　積雪${s.snow.v}センチ` : ''}　` +
-  (w ? `見張り ${sayWatch(w)}${isOut(s, w) ? `　${outSay(w)}` : ''}${keep.unreadOf(w.id) > 0 ? '　新しい知らせあり' : ''}` : '見張りなし');
+  (w ? `${sayWatch(w)}知らせる${isOut(s, w) ? `　${outSay(w)}` : ''}${keep.unreadOf(w.id) > 0 ? '　新しい知らせあり' : ''}` : '知らせなし');
 
 // 缶の枠は作り直さず中身だけ替える（取り直しの時にフォーカスと読み上げの位置を落とさない）
 function fillSlot(a, s, W) {
@@ -1267,7 +1267,7 @@ const IDLE = {
   temp: ['いちばん寒い', 'いちばん暖かい'],
   alt: ['標高がいちばん低い', '標高がいちばん高い'],
   snow: ['積雪がいちばん少ない', '積雪がいちばん多い'],
-  watch: ['見張りの境目がいちばん低い', '見張りの境目がいちばん高い'],
+  watch: ['知らせる温度がいちばん低い', '知らせる温度がいちばん高い'],
 };
 // 並べた値を持っているか。値の無い所は後ろに並ぶので、先頭が持っていなければ1つも無い
 const hasKey = (s, key) => (key === 'temp' ? s.st === 'ok'
@@ -1440,9 +1440,10 @@ function drawLine(pts, s, x0, x1, L = 52) {
     // 境目の線は破線の墨で、値の線（実線）と見分ける。両端に小さな印を付けて、線のある高さを目で拾わせる
     th = `<line x1="${L}" x2="${W - R}" y1="${f(y)}" y2="${f(y)}" stroke="#151515" stroke-width="2.5" stroke-dasharray="8 4"/>` +
       `<path d="M${L - 6} ${f(y - 5)}L${L} ${f(y)}L${L - 6} ${f(y + 5)}Z" fill="#151515"/>`;
-    // 「境目」の字は、気温の線と右端の丸に重ならない所へ置く。右の上・右の下・左の上・左の下の順に、
-    // 線の点が字の箱（幅は字2つ分・高さは字の高さと周り 3px）に入らない所を選ぶ。どこも重なる時は右に置き、白い縁で読ませる
-    const TW = fs * 2 + 2;
+    // 知らせる温度の字（0℃ など）は、気温の線と右端の丸に重ならない所へ置く。右の上・右の下・左の上・左の下の順に、
+    // 線の点が字の箱（幅は数字を 0.62 字、℃ を1字で数える・高さは字の高さと周り 3px）に入らない所を選ぶ。どこも重なる時は右に置き、白い縁で読ませる
+    const thLab = textTh(w.th);
+    const TW = Math.ceil(fs * (0.62 * (thLab.length - 1) + 1)) + 2;
     const spots = [];
     for (const side of ['right', 'left']) {
       const x0 = side === 'right' ? W - R - 12 - TW : L + 6;
@@ -1454,7 +1455,7 @@ function drawLine(pts, s, x0, x1, L = 52) {
       return px >= sp.x0 - 3 && px <= sp.x0 + TW + 3 && py >= sp.base - fs - 1 && py <= sp.base + 5;
     });
     const sp = spots.find(free) || { x0: W - R - 12 - TW, base: y - T < fs + 2 ? y + fs + 2 : y - 4 };
-    thText = `<text x="${f(sp.x0)}" y="${f(sp.base)}" class="ax" paint-order="stroke" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round">境目</text>`;
+    thText = `<text x="${f(sp.x0)}" y="${f(sp.base)}" class="ax" paint-order="stroke" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round">${thLab}</text>`;
   }
   // いまの値が欠測の時は、最後に測れた時刻で言い、丸は白抜きにする
   const isNow = s.st === 'ok' && lastP.ms === x1;
@@ -1578,7 +1579,7 @@ function boxFill() {
 // 取り出し口: 見張っている缶を、境目の外の物を先に、その中では新しい順に3つ。4つ目からは「すべて」へ回す
 function renderTray() {
   const ws = keep.watches().reverse();
-  el.trayCount.textContent = ws.length ? `見張り${ws.length}` : '';
+  el.trayCount.textContent = ws.length ? `${ws.length}か所` : '';
   if (!ws.length) {
     if (!el.trayIn.querySelector('.tray-empty')) el.trayIn.innerHTML = TRAY_EMPTY;
     S.trayIn = null;
@@ -1594,7 +1595,7 @@ function renderTray() {
       const why = S.t ? '気象庁の一覧にありません' : S.loading || el.retry.hidden ? '値を取っています' : '値を取れていません';
       return `<li class="${cls}"><span class="tray-a" data-k="${w.id}"><span class="tray-cap tx" aria-hidden="true"></span>` +
         `<span class="tray-n">${esc(nameOf(w.id, w))}</span><span class="vh">　</span><span class="tray-v">${why}</span>` +
-        `${wtagHTML(null, w)}<span class="vh">　見張り ${sayWatch(w)}${nw ? '　新しい知らせあり' : ''}</span></span></li>`;
+        `${wtagHTML(null, w)}<span class="vh">　${sayWatch(w)}知らせる${nw ? '　新しい知らせあり' : ''}</span></span></li>`;
     }
     return `<li class="${cls}"><a class="tray-a" href="${esc(openURL(w.id))}" data-k="${w.id}" aria-label="${esc(ariaName(s, w))}">` +
       `<span class="tray-cap ${s.st === 'ok' ? `t${tOf(s.v)}` : 'tx'}" aria-hidden="true"></span><span class="tray-n">${esc(s.name)}</span>` +
@@ -1647,7 +1648,7 @@ function addW() {
   S.movedAt = performance.now();
   S.trayIn = s.id;
   watchChanged();
-  announce(`${s.name}を見張ります。${sayWatch(w)}知らせます。`);
+  announce(`${s.name}が${sayWatch(w)}知らせます。`);
   el.wTxt.focus();
 }
 
@@ -1668,7 +1669,7 @@ function removeW(id, from) {
   S.movedAt = performance.now();
   S.undo = { ...gone, from };
   watchChanged();
-  announce(`${name}の見張りを外しました。`);
+  announce(`${name}の知らせをやめました。`);
   const b = from === 'panel' ? el.wUndoB : el.wList.querySelector(`[data-k="${id}"] [data-act="undo"]`);
   if (b) b.focus();
 }
@@ -1680,7 +1681,7 @@ function undoW() {
   S.movedAt = performance.now();
   const w = keep.restoreWatch(u);
   watchChanged();
-  if (w) announce(`${nameOf(w.id, w)}の見張りを元に戻しました。`);
+  if (w) announce(`${nameOf(w.id, w)}の知らせを元に戻しました。`);
   if (u.from === 'panel') (el.wctl.hidden ? el.watchBtn : el.wOff).focus();
   else (el.wList.querySelector(`[data-k="${u.w.id}"] [data-act="off"]`) || el.roomH).focus();
 }
@@ -1778,14 +1779,14 @@ function roomRow(w, fresh = false) {
   return `<li class="room-row rw${out ? ' is-out' : ''}" data-k="${w.id}">${can}<div class="rw-main">` +
     `<p class="rw-head">${nm}${pref}</p>` +
     `<p class="rw-say"><span class="r-now"><span class="r-k">いま</span>${now}</span>` +
-    `<span class="r-th"><span class="r-k">境目</span>${numHTML(textTh(w.th), sayTh(w.th))}</span>${badge}</p>` +
-    `<div class="rw-ctl"><div class="w-grp" role="group" aria-label="${name}の境目">` +
-    `<button type="button" class="w-b" data-act="down"${dis(w.th <= -TH_MAX)}><span class="vh">境目を</span>−1℃</button>` +
-    `<button type="button" class="w-b" data-act="up"${dis(w.th >= TH_MAX)}><span class="vh">境目を</span>+1℃</button></div>` +
+    `<span class="r-th"><span class="r-k">知らせる温度</span>${numHTML(textTh(w.th), sayTh(w.th))}</span>${badge}</p>` +
+    `<div class="rw-ctl"><div class="w-grp" role="group" aria-label="${name}の知らせる温度">` +
+    `<button type="button" class="w-b" data-act="down"${dis(w.th <= -TH_MAX)}><span class="vh">知らせる温度を</span>−1℃</button>` +
+    `<button type="button" class="w-b" data-act="up"${dis(w.th >= TH_MAX)}><span class="vh">知らせる温度を</span>+1℃</button></div>` +
     `<div class="w-grp" role="group" aria-label="${name}の向き">` +
     `<button type="button" class="w-b" data-act="below" aria-pressed="${w.dir === 'below'}">下回ったら</button>` +
     `<button type="button" class="w-b" data-act="above" aria-pressed="${w.dir === 'above'}">上回ったら</button></div>` +
-    `<button type="button" class="w-b r-off" data-act="off"><span class="vh">${name}の見張りを</span>外す</button></div></div></li>`;
+    `<button type="button" class="w-b r-off" data-act="off"><span class="vh">${name}は</span>知らせない</button></div></div></li>`;
 }
 
 const aKey = (a) => `${a.id}|${a.t}|${a.th}|${a.dir}`;
@@ -1814,12 +1815,12 @@ function renderRoom() {
   if (u) {
     // 作った順の i 番目を外したので、新しい順では（残りの数 − i）番目に置く
     const pos = Math.max(0, Math.min(rows.length, rows.length - u.i));
-    rows.splice(pos, 0, `<li class="room-row r-undo" data-k="${u.w.id}"><span class="undo-t">${esc(nameOf(u.w.id, u.w))}を外しました</span>` +
+    rows.splice(pos, 0, `<li class="room-row r-undo" data-k="${u.w.id}"><span class="undo-t">${esc(nameOf(u.w.id, u.w))}の知らせをやめました</span>` +
       '<button type="button" class="undo-b" data-act="undo">元に戻す</button></li>');
   }
   // 空の時は取り出し口と同じ形: 破線の缶の行を3つ置き、1行目にだけ字を入れる（破線は「まだ何も無い所」）
   el.wList.innerHTML = rows.length ? rows.join('') :
-    '<li class="room-row rw-ghost"><span class="rw-can rw-can-x" aria-hidden="true"></span><p class="rw-empty-t">観測所を選んで「見張る」を押すと、ここに並びます。</p></li>' +
+    '<li class="room-row rw-ghost"><span class="rw-can rw-can-x" aria-hidden="true"></span><p class="rw-empty-t">知らせる観測所はまだありません。</p></li>' +
     '<li class="room-row rw-ghost" aria-hidden="true"><span class="rw-can rw-can-x"></span></li>'.repeat(2);
   el.aList.innerHTML = as.length
     ? as.map((a) => {
@@ -2282,7 +2283,7 @@ window.addEventListener('popstate', () => {
   S.undo = null;
   apply(parse(location.search));
   // 何が替わったかを1文で言う
-  if (was.screen !== V.screen) announce(V.screen === 'watch' ? '見張りの画面にしました。' : `観測所の画面にしました。${listLine()}`);
+  if (was.screen !== V.screen) announce(V.screen === 'watch' ? '知らせの画面にしました。' : `観測所の画面にしました。${listLine()}`);
   else if (was.view !== V.view) announce(`${V.view === 'table' ? '表にしました。' : '缶の並びにしました。'}${listLine()}`);
   else if (was.sort !== V.sort || !sameF(was.f, V.f) || was.q !== V.q) announce(listSay());
   else if (V.s && was.s !== V.s) announce(`${S.byId.get(V.s).name}を開きました。`);
